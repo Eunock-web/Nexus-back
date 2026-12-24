@@ -134,8 +134,8 @@ curl -I http://localhost:3000/api/Oauth/github/redirect
 # Ou via la route qui génère l'URL
 ```
 ✅ Devrait retourner une URL GitHub valide contenant:
-- `client_id=Ov23lizLxQ2GDSK3HEN1`
-- `redirect_uri=http://localhost:3000/api/Oauth/github/callback`
+- `client_id=votre_client_id`
+- `redirect_uri=http://localhost:5173/api/Oauth/github/callback`
 - `scope=user:email`
 
 ---

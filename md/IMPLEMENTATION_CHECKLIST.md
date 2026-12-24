@@ -173,9 +173,9 @@
 
 ### ✅ Variables d'Environnement
 ```env
-GITHUB_ID_CLIENT=Ov23lizLxQ2GDSK3HEN1
-GITHUB_CLIENT_SECRET=545d27bbb6e827385675b75478da38d5d2a2219c
-GITHUB_REDIRECT_URI=http://localhost:3000/api/Oauth/github/callback
+GITHUB_ID_CLIENT=votre_client_id
+GITHUB_CLIENT_SECRET=votre_client_secret
+GITHUB_REDIRECT_URI=http://localhost:5173/api/Oauth/github/callback
 ```
 
 ### ✅ Dépendances (Toutes Existantes)

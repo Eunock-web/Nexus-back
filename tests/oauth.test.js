@@ -61,6 +61,7 @@ test("refuse un email GitHub non vérifié", async () => {
 
 test("retire les accès d'un compte non vérifié ouvert à l'avance avec cet email", async () => {
   const attacker = await registerAndLogin(EMAIL);
+  await prisma.user.update({ where: { email: EMAIL }, data: { isVerified: false } });
   expect((await loginWithGithub()).status).toBe(200);
 
   await attacker.client.post("/api/refresh").expect(401);
@@ -69,7 +70,6 @@ test("retire les accès d'un compte non vérifié ouvert à l'avance avec cet em
 
 test("lie un compte vérifié en gardant son mot de passe, et respecte la 2FA", async () => {
   const { client, userId } = await registerAndLogin(EMAIL);
-  await prisma.user.update({ where: { id: userId }, data: { isVerified: true } });
   expect((await loginWithGithub()).body.user.id).toBe(userId);
   await client.post("/api/login").send({ email: EMAIL, password: PASSWORD }).expect(200);
 

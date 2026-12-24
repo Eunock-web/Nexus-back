@@ -57,11 +57,18 @@ export async function waitForMail(to) {
 export const extractOtp = (html) => html.match(/class="otp-code">(\d{6})</)[1];
 export const extractToken = (html, path) => html.match(new RegExp(`${path}/([\\w-]+)`))[1];
 
-export async function registerAndLogin(email, client = createClient()) {
+export async function register(email, client = createClient()) {
   await client
     .post("/api/register")
     .send({ email, password: PASSWORD, firstname: "Jean" })
     .expect(201);
+  return client;
+}
+
+/** Inscrit un utilisateur, valide son email puis le connecte. */
+export async function registerAndLogin(email, client = createClient()) {
+  await register(email, client);
+  await prisma.user.update({ where: { email }, data: { isVerified: true } });
   const { body } = await client.post("/api/login").send({ email, password: PASSWORD }).expect(200);
   return { client, userId: body.user.id, auth: { Authorization: `Bearer ${body.accessToken}` } };
 }

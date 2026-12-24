@@ -119,6 +119,8 @@ router.post("/register", registerLimiter, UserController.register);
  *                   example: "eyJhbGciOiJIUzI1NiIs..."
  *       401:
  *         description: Identifiants invalides
+ *       403:
+ *         description: Email non vérifié (details.code vaut EMAIL_NOT_VERIFIED)
  *       429:
  *         description: Trop de tentatives, réessayez plus tard
  */

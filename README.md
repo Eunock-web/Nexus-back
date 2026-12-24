@@ -34,3 +34,5 @@ npx prisma migrate resolve --applied 20261224090000_sync_project_sprint_task
 ```
 
 `20261224090100_harden_auth_and_indexes` supprime les sessions et les codes en cours : les utilisateurs devront se reconnecter.
+
+La connexion par mot de passe est refusée tant que l'email n'est pas vérifié. Les comptes existants non vérifiés doivent demander un code avec `POST /api/resend-verification`, ou passer par « mot de passe oublié ».

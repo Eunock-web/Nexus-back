@@ -6,6 +6,7 @@ import {
   extractToken,
   PASSWORD,
   prisma,
+  register,
   registerAndLogin,
   resetDatabase,
   sendMail,
@@ -27,6 +28,7 @@ describe("inscription et connexion", () => {
       .send({ email: EMAIL, password: PASSWORD })
       .expect(201);
     expect(registered.body.user).not.toHaveProperty("password");
+    await prisma.user.update({ where: { email: EMAIL }, data: { isVerified: true } });
 
     const login = await client.post("/api/login").send({ email: EMAIL, password: PASSWORD });
     expect(login.status).toBe(200);
@@ -73,8 +75,23 @@ describe("inscription et connexion", () => {
 });
 
 describe("vérification de l'email", () => {
+  test("bloque la connexion jusqu'à la validation, sans révéler l'état du compte", async () => {
+    const client = await register(EMAIL);
+    const login = (password) => client.post("/api/login").send({ email: EMAIL, password });
+
+    await login("Wrong123").expect(401);
+    const blocked = await login(PASSWORD).expect(403);
+    expect(blocked.body.details).toEqual({ code: "EMAIL_NOT_VERIFIED" });
+    expect(blocked.headers["set-cookie"]).toBeUndefined();
+    expect(await prisma.session.count()).toBe(0);
+
+    const code = extractOtp(await waitForMail(EMAIL));
+    await client.post("/api/verify-email").send({ email: EMAIL, code }).expect(200);
+    await login(PASSWORD).expect(200);
+  });
+
   test("valide le compte avec le bon code, une seule fois", async () => {
-    const { client } = await registerAndLogin(EMAIL);
+    const client = await register(EMAIL);
     const code = extractOtp(await waitForMail(EMAIL));
 
     await client.post("/api/verify-email").send({ email: EMAIL, code }).expect(200);
@@ -83,7 +100,7 @@ describe("vérification de l'email", () => {
   });
 
   test("invalide le code après 5 erreurs, même depuis des IP différentes", async () => {
-    await registerAndLogin(EMAIL);
+    await register(EMAIL);
     const code = extractOtp(await waitForMail(EMAIL));
     const wrongCode = code === "000000" ? "000001" : "000000";
     const verify = (value) =>
@@ -94,7 +111,7 @@ describe("vérification de l'email", () => {
   });
 
   test("peut renvoyer un nouveau code", async () => {
-    const { client } = await registerAndLogin(EMAIL);
+    const client = await register(EMAIL);
     sendMail.mockClear();
     await client.post("/api/resend-verification").send({ email: EMAIL }).expect(200);
     const code = extractOtp(await waitForMail(EMAIL));

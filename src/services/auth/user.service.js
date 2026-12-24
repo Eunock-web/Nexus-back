@@ -2,6 +2,7 @@ import { hashToken } from "#lib/crypto";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   UnauthorizedException,
 } from "#lib/exceptions";
@@ -38,6 +39,13 @@ export class UserService {
 
     if (!(await verifyPassword(user?.password, password))) {
       throw new UnauthorizedException("Identifiants invalides");
+    }
+
+    // Après le mot de passe : l'état du compte n'est révélé qu'à son propriétaire
+    if (!user.isVerified) {
+      throw new ForbiddenException("Validez votre email avant de vous connecter.", {
+        code: "EMAIL_NOT_VERIFIED",
+      });
     }
 
     return SessionService.startLogin(user, meta);

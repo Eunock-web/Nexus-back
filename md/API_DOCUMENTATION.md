@@ -109,6 +109,16 @@ POST /login
 }
 ```
 
+**Réponse Email Non Vérifié (403):**
+```json
+{
+  "success": false,
+  "message": "Validez votre email avant de vous connecter.",
+  "details": { "code": "EMAIL_NOT_VERIFIED" }
+}
+```
+Le front doit alors demander le code reçu par email (`/verify-email`) ou en renvoyer un (`/resend-verification`).
+
 #### Vérification Email
 ```
 POST /verify-email

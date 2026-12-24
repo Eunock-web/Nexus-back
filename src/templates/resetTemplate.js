@@ -1,7 +1,5 @@
-// src/templates/resetPasswordTemplate.js
-
 export const resetPasswordTemplate = (resetLink) => {
-    return `
+  return `
     <!DOCTYPE html>
     <html>
     <head>
@@ -30,7 +28,7 @@ export const resetPasswordTemplate = (resetLink) => {
                 <p class="warning">Si le bouton ne fonctionne pas, copiez et collez ce lien dans votre navigateur : <br> ${resetLink}</p>
             </div>
             <div class="footer">
-                &copy; 2026 Ton Application. Tous droits réservés.
+                &copy; 2026 Nexus-App. Tous droits réservés.
             </div>
         </div>
     </body>

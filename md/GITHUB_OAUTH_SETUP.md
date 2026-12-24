@@ -11,7 +11,7 @@ Les identifiants GitHub sont déjà configurés dans votre `.env`:
 ```env
 GITHUB_ID_CLIENT=Ov23lizLxQ2GDSK3HEN1
 GITHUB_CLIENT_SECRET=545d27bbb6e827385675b75478da38d5d2a2219c
-GITHUB_REDIRECT_URI=http://localhost:3000/api/auth/github/callback
+GITHUB_REDIRECT_URI=http://localhost:3000/api/Oauth/github/callback
 ```
 
 **Note:** Protégez bien votre `GITHUB_CLIENT_SECRET` - ne le commitez jamais en public!
@@ -20,12 +20,12 @@ GITHUB_REDIRECT_URI=http://localhost:3000/api/auth/github/callback
 
 ### 1. **Redirection vers GitHub** (Initier l'authentification)
 ```
-GET /auth/github/redirect
+GET /api/Oauth/github/redirect
 ```
 
 **Utilisation Frontend:**
 ```html
-<a href="http://localhost:3000/auth/github/redirect">
+<a href="http://localhost:3000/api/Oauth/github/redirect">
   Connexion avec GitHub
 </a>
 ```
@@ -36,7 +36,7 @@ GET /auth/github/redirect
 
 ### 2. **Callback GitHub** (Traitement du code d'autorisation)
 ```
-GET /auth/github/callback?code=<authorization_code>
+GET /api/Oauth/github/callback?code=<authorization_code>
 ```
 
 GitHub redirige automatiquement vers cette route après que l'utilisateur a approuvé l'accès.
@@ -47,7 +47,6 @@ GitHub redirige automatiquement vers cette route après que l'utilisateur a appr
   "success": true,
   "message": "Authentification réussie via GitHub",
   "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIs...",
   "user": {
     "id": 1,
     "email": "user@github.com",
@@ -72,7 +71,7 @@ GitHub redirige automatiquement vers cette route après que l'utilisateur a appr
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │  1. Utilisateur clique "Login with GitHub"                  │
-│     → Redirection vers /auth/github/redirect                │
+│     → Redirection vers /api/Oauth/github/redirect                │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼
@@ -84,7 +83,7 @@ GitHub redirige automatiquement vers cette route après que l'utilisateur a appr
                          ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  3. GitHub redirige avec code d'autorisation                │
-│     → vers /auth/github/callback?code=xxx                   │
+│     → vers /api/Oauth/github/callback?code=xxx                   │
 └────────────────────────┬────────────────────────────────────┘
                          │
                          ▼
@@ -135,7 +134,7 @@ export function GitHubAuthCallback() {
     const handleCallback = async () => {
       // Le code est traité côté serveur (redirection automatique)
       // Vous pouvez stocker l'accessToken reçu
-      const response = await fetch('/auth/github/callback');
+      const response = await fetch('/api/Oauth/github/callback');
       const data = await response.json();
 
       if (data.success) {
@@ -157,7 +156,7 @@ export function GitHubAuthCallback() {
 // Bouton de login
 export function LoginWithGithub() {
   return (
-    <a href="http://localhost:3000/auth/github/redirect" className="btn">
+    <a href="http://localhost:3000/api/Oauth/github/redirect" className="btn">
       📘 Login with GitHub
     </a>
   );
@@ -214,7 +213,7 @@ export function LoginWithGithub() {
 
 1. **Tester les routes:**
    ```bash
-   curl http://localhost:3000/auth/github/redirect
+   curl http://localhost:3000/api/Oauth/github/redirect
    ```
 
 2. **Implémenter le logout:**
@@ -229,7 +228,7 @@ export function LoginWithGithub() {
 
 4. **Implémenter le rafraîchissement du token:**
    ```javascript
-   GET /refresh (automatique avec cookie)
+   POST /refresh (automatique avec cookie)
    ```
 
 ---

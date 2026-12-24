@@ -1,70 +1,24 @@
-import { validateData } from "#lib/validate";
-import { ProjectSchema } from "#schemas/workspace/project.schema";
+import { parseId, validateData } from "#lib/validate";
+import { createProjectSchema } from "#schemas/workspace/project.schema";
 import { ProjectService } from "#services/workSpace/project.service";
 
-
 export class ProjectController {
+  static async create(req, res) {
+    const workspaceId = parseId(req.params.workspaceId, "workspaceId");
+    const data = validateData(createProjectSchema, req.body);
+    const project = await ProjectService.create(data, workspaceId, req.user.id);
 
-    //Fonction pour la creation d'un projet
-    static async createProject(req, res) {
-        const { workspaceId } = req.params;
-        const validatedData = validateData(ProjectSchema, req.body);
+    res.status(201).json({
+      success: true,
+      message: "Projet créé avec succès",
+      response: project,
+    });
+  }
 
-        try {
-            if (!validatedData) {
-                return res.json({
-                    success: false,
-                    response: "Donnée requise"
-                })
-            }   
+  static async getAll(req, res) {
+    const workspaceId = parseId(req.params.workspaceId, "workspaceId");
+    const projects = await ProjectService.findAllByWorkspace(workspaceId, req.user.id);
 
-            const result = await ProjectService.createProject(validatedData, workspaceId);
-            if (!result.success) {
-                return res.json({
-                    success: false,
-                    response: result.response || "Erreur lors de la création du projet"
-                })
-            }
-            return res.status(200).json({
-                success: true,
-                message: "Projet créer avec success",
-                response : result.data
-            });
-        } catch (error) {
-            return res.status(500).json({
-                success: false,
-                response: error.message
-            })
-        }
-    }
-
-
-    static async projectLists(req, res) {
-        try {
-            const { workspaceId } = req.params;
-
-            if (!workspaceId) {
-                throw new UnauthorizedException("Authentification requis");
-            }
-
-            const projects = await ProjectService.projectLists(workspaceId);
-            if(projects.success){
-                return res.json({
-                    success: true,
-                    projects: projects.data
-                });
-            }else{
-                return res.json({
-                    success: false,
-                    response: "Echec de la recuperation des projets"
-                })
-            }
-        } catch (error) {
-            res.json({
-                success: false,
-                response: error.message
-            })
-        }
-    }
-
+    res.json({ success: true, projects });
+  }
 }

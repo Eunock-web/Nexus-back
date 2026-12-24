@@ -14,7 +14,7 @@ Vous avez déjà tout ce qu'il faut !
 ```env
 GITHUB_ID_CLIENT=Ov23lizLxQ2GDSK3HEN1
 GITHUB_CLIENT_SECRET=545d27bbb6e827385675b75478da38d5d2a2219c
-GITHUB_REDIRECT_URI=http://localhost:3000/api/auth/github/callback
+GITHUB_REDIRECT_URI=http://localhost:3000/api/Oauth/github/callback
 ```
 
 ---
@@ -50,8 +50,8 @@ Une fois le serveur démarré:
 
 | Route | Méthode | Description |
 |-------|---------|-------------|
-| `/auth/github/redirect` | GET | Démarre l'authentification GitHub |
-| `/auth/github/callback` | GET | Reçoit le callback de GitHub |
+| `/api/Oauth/github/redirect` | GET | Démarre l'authentification GitHub |
+| `/api/Oauth/github/callback` | GET | Reçoit le callback de GitHub |
 | `/profileUser` | GET | Récupère le profil (authentifié) |
 | `/logout` | POST | Déconnecte l'utilisateur |
 
@@ -70,7 +70,7 @@ Une fois le serveur démarré:
   <h1>Test GitHub OAuth</h1>
   
   <!-- Bouton Login GitHub -->
-  <a href="http://localhost:3000/auth/github/redirect" style="padding: 10px 20px; background: black; color: white; text-decoration: none; border-radius: 5px;">
+  <a href="http://localhost:3000/api/Oauth/github/redirect" style="padding: 10px 20px; background: black; color: white; text-decoration: none; border-radius: 5px;">
     📘 Login with GitHub
   </a>
 
@@ -87,7 +87,7 @@ Une fois le serveur démarré:
         return;
       }
 
-      const response = await fetch('http://localhost:3000/profileUser', {
+      const response = await fetch('http://localhost:3000/api/profileUser', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -133,7 +133,7 @@ export function GitHubOAuthTest() {
 
   const fetchProfile = async (accessToken) => {
     try {
-      const response = await fetch('http://localhost:3000/profileUser', {
+      const response = await fetch('http://localhost:3000/api/profileUser', {
         headers: {
           'Authorization': `Bearer ${accessToken}`
         }
@@ -149,7 +149,7 @@ export function GitHubOAuthTest() {
 
   const handleLogout = async () => {
     try {
-      await fetch('http://localhost:3000/logout', {
+      await fetch('http://localhost:3000/api/logout', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -166,7 +166,7 @@ export function GitHubOAuthTest() {
   return (
     <div>
       {!user ? (
-        <a href="http://localhost:3000/auth/github/redirect">
+        <a href="http://localhost:3000/api/Oauth/github/redirect">
           Login with GitHub
         </a>
       ) : (
@@ -194,10 +194,10 @@ export function GitHubOAuthTest() {
 ### Via cURL
 ```bash
 # Test simple
-curl http://localhost:3000/auth/github/redirect -i
+curl http://localhost:3000/api/Oauth/github/redirect -i
 
 # Avec token après authentification
-curl -H "Authorization: Bearer <your_token>" http://localhost:3000/profileUser
+curl -H "Authorization: Bearer <your_token>" http://localhost:3000/api/profileUser
 ```
 
 ---

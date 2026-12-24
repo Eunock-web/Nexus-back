@@ -39,7 +39,6 @@ export class ConflictException extends HttpException {
 
 export class ValidationException extends HttpException {
   constructor(errors) {
-    super(400, "Validation Failed", errors);
+    super(400, "Données invalides", errors);
   }
 }
-

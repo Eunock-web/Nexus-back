@@ -42,7 +42,7 @@
 - [x] POST /register
 - [x] POST /login
 - [x] POST /logout
-- [x] GET /refresh
+- [x] POST /refresh
 
 #### Vérification (2)
 - [x] POST /verify-email
@@ -64,12 +64,12 @@
 
 #### Sessions (3)
 - [x] GET /getAllSection/
-- [x] GET /revokeSection/:sessionId
-- [x] GET /revokeAllSection/
+- [x] DELETE /revokeSection/:sessionId
+- [x] DELETE /revokeAllSection/
 
 #### OAuth (2)
-- [x] GET /auth/google/redirect
-- [x] GET /auth/google/callback
+- [x] GET /api/Oauth/google/redirect
+- [x] GET /api/Oauth/google/callback
 
 ---
 

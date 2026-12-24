@@ -39,6 +39,8 @@ npm run dev
 
 ## 🔑 Endpoints Principaux
 
+Tous les chemins ci-dessous sont préfixés par `/api` (exemple : `POST /api/register`).
+
 ### 1️⃣ **Authentification Basique**
 
 #### Inscription
@@ -52,7 +54,7 @@ POST /register
   "password": "SecurePass123",
   "firstname": "Jean",
   "lastname": "Dupont",
-  "avatarUrl": null
+  "avatarUrl": "https://example.com/avatar.jpg"
 }
 ```
 
@@ -93,8 +95,7 @@ POST /login
 {
   "success": true,
   "message": "Connexion réussie",
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIs..."
+  "accessToken": "eyJhbGciOiJIUzI1NiIs..."
 }
 ```
 
@@ -120,13 +121,25 @@ POST /verify-email
 }
 ```
 
+#### Renvoyer le Code de Vérification
+```
+POST /resend-verification
+```
+**Body:**
+```json
+{
+  "email": "user@example.com"
+}
+```
+
 #### Logout
 ```
 POST /logout
 ```
+Ferme uniquement la session courante.
+
 **Headers:**
 ```
-Authorization: Bearer {accessToken}
 Cookie: refreshToken={refreshToken}
 ```
 
@@ -207,13 +220,15 @@ GET /reset-password/{token}
 ```
 POST /update-password
 ```
-**Body:**
+**Body:** `token` est celui du lien reçu par email (valable 1 heure, une seule fois).
 ```json
 {
-  "email": "user@example.com",
+  "token": "{token}",
   "password": "NewSecurePass123"
 }
 ```
+
+Toutes les sessions de l'utilisateur sont fermées.
 
 ---
 
@@ -245,15 +260,19 @@ Authorization: Bearer {accessToken}
 }
 ```
 
+Tous les champs sont optionnels. Pour changer `email` ou `password`, ajouter `currentPassword`.
+
 #### Récupérer Utilisateur par ID
 ```
 GET /{id}
 ```
 
-#### Récupérer Tous les Utilisateurs
+#### Récupérer les Utilisateurs Visibles
 ```
 GET /
 ```
+
+Ces deux routes demandent un access token et ne montrent que l'utilisateur connecté et les membres de ses espaces de travail.
 
 ---
 
@@ -261,11 +280,10 @@ GET /
 
 #### Rafraîchir Access Token
 ```
-GET /refresh
+POST /refresh
 ```
 **Headers:**
 ```
-Authorization: Bearer {accessToken}
 Cookie: refreshToken={refreshToken}
 ```
 
@@ -287,7 +305,7 @@ Authorization: Bearer {accessToken}
 
 #### Révoquer Session Spécifique
 ```
-GET /revokeSection/{sessionId}
+DELETE /revokeSection/{sessionId}
 ```
 **Headers:**
 ```
@@ -296,7 +314,7 @@ Authorization: Bearer {accessToken}
 
 #### Révoquer Toutes les Sessions
 ```
-GET /revokeAllSection/
+DELETE /revokeAllSection/
 ```
 **Headers:**
 ```
@@ -309,15 +327,33 @@ Authorization: Bearer {accessToken}
 
 #### Redirection vers Google
 ```
-GET /auth/google/redirect
+GET /api/Oauth/google/redirect
 ```
 Redirige vers le consentement Google.
 
 #### Callback Google
 ```
-GET /auth/google/callback?code=...&state=...
+GET /api/Oauth/google/callback?code=...&state=...
 ```
-Traité automatiquement par le serveur.
+Traité automatiquement par le serveur. Le `state` doit correspondre au cookie posé par la redirection.
+
+---
+
+### 7️⃣ **Espaces de Travail, Projets, Sprints et Tâches**
+
+Toutes ces routes demandent un access token, sauf l'acceptation d'une invitation. Un non-membre reçoit une erreur 404, et un membre `GUEST` ne peut pas écrire (403).
+
+| Route | Description |
+|-------|-------------|
+| `POST /workspace/create` | Créer un espace (`name`, `slug`, `logoUrl?`, `email?` à inviter) |
+| `GET /workspace` | Mes espaces de travail |
+| `GET /workspace/{id}` | Détails d'un espace |
+| `GET /workspace/members/{id}` | Membres d'un espace |
+| `GET /workspace/verify/{token}` | Accepter une invitation (valable 7 jours) |
+| `POST /project/create/{workspaceId}` | Créer un projet (`name`, `description?`, `tagname?`, `couleur?`) |
+| `GET /project/list/{workspaceId}` | Projets d'un espace |
+| `POST /sprint/create/{projectId}` | Créer un sprint (`name`, `startDate`, `endDate`) |
+| `POST /task/create/{sprintId}` | Créer une tâche (`title`, `description?`, `startDate?`, `endDate?`) |
 
 ---
 
@@ -325,7 +361,9 @@ Traité automatiquement par le serveur.
 
 ### Rate Limiting
 - **Login:** 5 tentatives par 15 minutes par IP
-- **2FA Verify:** 5 tentatives par 15 minutes par IP
+- **2FA:** 5 échecs par 15 minutes par compte
+- **Forgot password / renvoi du code:** 5 demandes par 15 minutes par IP
+- **Code de vérification d'email:** 5 essais par code
 - **Register:** 5 tentatives par 15 minutes par IP
 
 ### Protocoles de Sécurité
@@ -349,6 +387,8 @@ Traité automatiquement par le serveur.
 | 401 | Non authentifié |
 | 403 | Non autorisé |
 | 404 | Non trouvé |
+| 409 | Ressource déjà existante |
+| 410 | Lien expiré |
 | 429 | Trop de tentatives |
 | 500 | Erreur serveur |
 
@@ -360,11 +400,11 @@ Traité automatiquement par le serveur.
 ```
 1. POST /login (email + password)
    ↓
-2. Retour: accessToken + refreshToken
+2. Retour: accessToken (JSON) + refreshToken (cookie)
    ↓
 3. Utiliser accessToken pour les requêtes protégées
    ↓
-4. Si accessToken expiré: GET /refresh
+4. Si accessToken expiré: POST /refresh
    ↓
 5. POST /logout pour déconnexion
 ```
@@ -428,7 +468,7 @@ Traité automatiquement par le serveur.
 
 1. **Jamais** exposer les tokens refresh en JSON - toujours en cookies HTTP-Only
 2. **Toujours** valider les inputs avec Zod
-3. **Utiliser** asyncHandler pour gérer les erreurs asynchrones
+3. **Laisser remonter** les erreurs : Express 5 les transmet au gestionnaire d'erreurs, sans try/catch dans les contrôleurs
 4. **Appliquer** le rate limiting sur les routes sensibles
 5. **Enregistrer** les sessions dans la base de données
 6. **Nettoyer** les tokens OTP expirés régulièrement

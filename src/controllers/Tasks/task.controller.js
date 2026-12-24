@@ -1,23 +1,13 @@
-import { UnauthorizedException } from "#lib/exceptions";
-import { validateData } from "#lib/validate";
-import { TaskSchema } from "#schemas/Tasks/task.schema";
+import { parseId, validateData } from "#lib/validate";
+import { createTaskSchema } from "#schemas/Tasks/task.schema";
+import { TaskService } from "#services/Tasks/task.service";
 
+export class TaskController {
+  static async create(req, res) {
+    const sprintId = parseId(req.params.sprintId, "sprintId");
+    const data = validateData(createTaskSchema, req.body);
+    const task = await TaskService.create(data, sprintId, req.user.id);
 
-export class TaskController{
-
-    //Fonction chargé de la creation d'une tache
-    static async CreateTache(req, res){
-        const validatedData = validateData(TaskSchema, req.body)
-        const {sprintId} = req.params;
-
-        if(!sprintId){
-            throw new UnauthorizedException("L'id du projet est requis")
-        }
-
-        try{
-            
-        }catch(error){
-
-        }
-    }
+    res.status(201).json({ success: true, response: "Tâche créée avec succès", data: task });
+  }
 }

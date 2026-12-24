@@ -1,154 +1,149 @@
 import { OAuth2Client } from "google-auth-library";
+import { env } from "#config/env";
+import { BadRequestException, HttpException } from "#lib/exceptions";
+import { logger } from "#lib/logger";
+import { UserService } from "#services/auth/user.service";
 
-//Configuration pour recuperer les identifiants sur la console google cloud
-const googleClient = new OAuth2Client(
-    process.env.GOOGLE_ID_CLIENT,
-    process.env.GOOGLE_CLIENT_SECRET,
-    process.env.GOOGLE_REDIRECT_URI
-);
+const GITHUB_TIMEOUT_MS = 10_000;
 
-export class OAuthService{
+function assertConfigured(provider, ...values) {
+  if (values.some((value) => !value)) {
+    throw new HttpException(503, `La connexion avec ${provider} n'est pas configurée`);
+  }
+}
 
-    //Fonction de redirection vers google
-    static async refirectToGoogle(){
-        const url = googleClient.generateAuthUrl({
-            access_type : 'offline',
-            scope : ['profile', 'email'],
-            prompt : 'consent'
-        });
+function getGoogleClient() {
+  const { GOOGLE_ID_CLIENT, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI } = env;
+  assertConfigured("Google", GOOGLE_ID_CLIENT, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
+  return new OAuth2Client(GOOGLE_ID_CLIENT, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
+}
 
-        return url;
+/** Masque le détail de l'erreur au client, mais le garde dans les logs. */
+function toAuthError(provider, error) {
+  if (error instanceof HttpException) return error;
+
+  logger.error({ err: error }, `Échec de l'authentification ${provider}`);
+  return new HttpException(502, `L'authentification avec ${provider} a échoué`);
+}
+
+async function fetchGithub(url, options) {
+  const response = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    throw new Error(`GitHub a répondu ${response.status} sur ${new URL(url).pathname}`);
+  }
+
+  return response.json();
+}
+
+async function fetchGithubProfile(code) {
+  const { access_token: accessToken, error } = await fetchGithub(
+    "https://github.com/login/oauth/access_token",
+    {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: env.GITHUB_ID_CLIENT,
+        client_secret: env.GITHUB_CLIENT_SECRET,
+        redirect_uri: env.GITHUB_REDIRECT_URI,
+        code,
+      }),
+    },
+  );
+
+  if (error || !accessToken) {
+    throw new BadRequestException("Code d'authentification GitHub invalide ou expiré");
+  }
+
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/vnd.github+json",
+  };
+  const [profile, emails] = await Promise.all([
+    fetchGithub("https://api.github.com/user", { headers }),
+    fetchGithub("https://api.github.com/user/emails", { headers }),
+  ]);
+
+  return { profile, email: emails.find((entry) => entry.primary && entry.verified)?.email };
+}
+
+export class OAuthService {
+  static getGoogleAuthUrl(state) {
+    return getGoogleClient().generateAuthUrl({ scope: ["profile", "email"], state });
+  }
+
+  static async loginWithGoogle(code, meta) {
+    const client = getGoogleClient();
+    let payload;
+
+    try {
+      const { tokens } = await client.getToken(code);
+      const ticket = await client.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: env.GOOGLE_ID_CLIENT,
+      });
+      payload = ticket.getPayload();
+    } catch (error) {
+      throw toAuthError("Google", error);
     }
 
-    //Fonction pour la gestion du callBack google
-    static async handleGoogleAuth(code, meta){
-        //Echange le code dans l'url contre les tokens
-        const {tokens} = await googleClient.getToken(code);
-        googleClient.setCredentials(tokens);
-
-        //Recuperer les infos de l'utilisateur via le token
-        const ticket = await googleClient.verifyIdToken({
-            idToken : tokens.id_token,
-            audience : process.env.GOOGLE_ID_CLIENT
-        });
-
-        //Extraire les informations de l'utilisateur depuis le ticket
-        const payload = ticket.getPayload();
-        const { email, name, picture, sub } = payload;
-
-        //Importer le service utilisateur pour gérer la création/récupération
-        const { UserService } = await import('../auth/user.service.js');
-        
-        //Utiliser la méthode de UserService pour trouver ou créer l'utilisateur OAuth
-        const result = await UserService.findOrCreateOAuthUser({
-            email,
-            name,
-            picture,
-            provider: 'google',
-            providerAccountId: sub
-        }, meta);
-
-        return {
-            data : email,
-            response : result
-        };
+    if (!payload.email || !payload.email_verified) {
+      throw new BadRequestException("Votre compte Google n'a pas d'email vérifié");
     }
 
+    return UserService.loginWithOAuth(
+      {
+        email: payload.email,
+        name: payload.name,
+        picture: payload.picture,
+        provider: "google",
+        providerAccountId: payload.sub,
+      },
+      meta,
+    );
+  }
 
-    /**
-     * Génère l'URL de redirection vers GitHub OAuth
-     */
-    static async redirectToGithub() {
-        const scopes = ['user:email'];
-        const githubAuthUrl = new URL('https://github.com/login/oauth/authorize');
-        
-        githubAuthUrl.searchParams.append('client_id', process.env.GITHUB_ID_CLIENT);
-        githubAuthUrl.searchParams.append('redirect_uri', process.env.GITHUB_REDIRECT_URI);
-        githubAuthUrl.searchParams.append('scope', scopes.join(' '));
-        githubAuthUrl.searchParams.append('allow_signup', 'true');
+  static getGithubAuthUrl(state) {
+    const { GITHUB_ID_CLIENT, GITHUB_CLIENT_SECRET, GITHUB_REDIRECT_URI } = env;
+    assertConfigured("GitHub", GITHUB_ID_CLIENT, GITHUB_CLIENT_SECRET, GITHUB_REDIRECT_URI);
 
-        return githubAuthUrl.toString();
+    const url = new URL("https://github.com/login/oauth/authorize");
+    url.search = new URLSearchParams({
+      client_id: GITHUB_ID_CLIENT,
+      redirect_uri: GITHUB_REDIRECT_URI,
+      scope: "user:email",
+      allow_signup: "true",
+      state,
+    });
+    return url.toString();
+  }
+
+  static async loginWithGithub(code, meta) {
+    let result;
+
+    try {
+      result = await fetchGithubProfile(code);
+    } catch (error) {
+      throw toAuthError("GitHub", error);
     }
 
-    /**
-     * Gère le callback GitHub OAuth
-     * Échange le code contre un token d'accès et récupère les infos utilisateur
-     */
-    static async handleGithubAuth(code, meta) {
-        if (!code) {
-            throw new Error('Code d\'authentification GitHub manquant');
-        }
-
-        try {
-            // Étape 1: Échanger le code contre un token d'accès
-            const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
-                method: 'POST',
-                headers: {
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    client_id: process.env.GITHUB_ID_CLIENT,
-                    client_secret: process.env.GITHUB_CLIENT_SECRET,
-                    code: code
-                })
-            });
-
-            const tokenData = await tokenResponse.json();
-
-            if (tokenData.error) {
-                throw new Error(`Erreur GitHub: ${tokenData.error_description}`);
-            }
-
-            const accessToken = tokenData.access_token;
-
-            // Étape 2: Récupérer les informations de l'utilisateur
-            const userResponse = await fetch('https://api.github.com/user', {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${accessToken}`,
-                    'Accept': 'application/vnd.github.v3+json'
-                }
-            });
-
-            const githubUser = await userResponse.json();
-
-            // Étape 3: Récupérer l'email public de GitHub (si pas d'email public)
-            let email = githubUser.email;
-            
-            if (!email) {
-                const emailResponse = await fetch('https://api.github.com/user/emails', {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${accessToken}`,
-                        'Accept': 'application/vnd.github.v3+json'
-                    }
-                });
-
-                const emails = await emailResponse.json();
-                const primaryEmail = emails.find(e => e.primary);
-                email = primaryEmail?.email || emails[0]?.email;
-            }
-
-            // Étape 4: Créer ou récupérer l'utilisateur
-            const { UserService } = await import('../auth/user.service.js');
-
-            const result = await UserService.findOrCreateOAuthUser({
-                email,
-                name: githubUser.name || githubUser.login,
-                picture: githubUser.avatar_url,
-                provider: 'github',
-                providerAccountId: githubUser.id.toString()
-            }, meta);
-
-            return {
-                data : email,
-                response : result
-            };
-
-        } catch (error) {
-            console.error('Erreur GitHub OAuth:', error);
-            throw new Error(`Authentification GitHub échouée: ${error.message}`);
-        }
+    const { profile, email } = result;
+    if (!email) {
+      throw new BadRequestException("Votre compte GitHub n'a pas d'email principal vérifié");
     }
+
+    return UserService.loginWithOAuth(
+      {
+        email,
+        name: profile.name || profile.login,
+        picture: profile.avatar_url,
+        provider: "github",
+        providerAccountId: String(profile.id),
+      },
+      meta,
+    );
+  }
 }

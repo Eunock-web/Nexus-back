@@ -14,7 +14,7 @@
 
 ### 1. Inscription (Register)
 ```bash
-curl -X POST http://localhost:3000/register \
+curl -X POST http://localhost:3000/api/register \
   -H "Content-Type: application/json" \
   -d '{
     "email": "john.doe@example.com",
@@ -41,7 +41,7 @@ curl -X POST http://localhost:3000/register \
 
 ### 2. Vérifier Email (OTP)
 ```bash
-curl -X POST http://localhost:3000/verify-email \
+curl -X POST http://localhost:3000/api/verify-email \
   -H "Content-Type: application/json" \
   -d '{
     "email": "john.doe@example.com",
@@ -59,7 +59,7 @@ curl -X POST http://localhost:3000/verify-email \
 
 ### 3. Connexion (Login) - Sans 2FA
 ```bash
-curl -X POST http://localhost:3000/login \
+curl -X POST http://localhost:3000/api/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "john.doe@example.com",
@@ -72,8 +72,7 @@ curl -X POST http://localhost:3000/login \
 {
   "success": true,
   "message": "Connexion réussie",
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
 }
 ```
 
@@ -94,7 +93,7 @@ Si 2FA est activé:
 
 ### 1. Configurer 2FA
 ```bash
-curl -X POST http://localhost:3000/2fa/setup \
+curl -X POST http://localhost:3000/api/2fa/setup \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
@@ -115,7 +114,7 @@ curl -X POST http://localhost:3000/2fa/setup \
 
 ### 2. Vérifier Code 2FA - Après Login
 ```bash
-curl -X POST http://localhost:3000/2fa/verify \
+curl -X POST http://localhost:3000/api/2fa/verify \
   -H "Content-Type: application/json" \
   -d '{
     "code": "123456",
@@ -134,7 +133,7 @@ curl -X POST http://localhost:3000/2fa/verify \
 
 ### 3. Vérifier Code 2FA - Activation
 ```bash
-curl -X POST http://localhost:3000/2fa/verify \
+curl -X POST http://localhost:3000/api/2fa/verify \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
   -d '{
@@ -148,7 +147,7 @@ curl -X POST http://localhost:3000/2fa/verify \
 
 ### 1. Récupérer Mon Profil
 ```bash
-curl -X GET http://localhost:3000/profileUser \
+curl -X GET http://localhost:3000/api/profileUser \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
@@ -162,16 +161,14 @@ curl -X GET http://localhost:3000/profileUser \
     "firstname": "John",
     "lastname": "Doe",
     "avatarUrl": "https://example.com/avatar.jpg",
-    "twoFactorEnable": false,
-    "createdAt": "2026-01-23T10:00:00Z",
-    "updatedAt": "2026-01-23T10:00:00Z"
+    "createdAt": "2026-01-23T10:00:00Z"
   }
 }
 ```
 
 ### 2. Mettre à Jour le Profil
 ```bash
-curl -X POST http://localhost:3000/updateProfile \
+curl -X POST http://localhost:3000/api/updateProfile \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
   -d '{
@@ -191,12 +188,14 @@ curl -X POST http://localhost:3000/updateProfile \
 
 ### 3. Récupérer un Utilisateur par ID
 ```bash
-curl -X GET http://localhost:3000/1
+curl -X GET http://localhost:3000/api/1 \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
-### 4. Récupérer Tous les Utilisateurs
+### 4. Récupérer les Membres de Mes Espaces
 ```bash
-curl -X GET http://localhost:3000/
+curl -X GET http://localhost:3000/api \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
 ---
@@ -205,7 +204,7 @@ curl -X GET http://localhost:3000/
 
 ### 1. Demander Reset (Forgot Password)
 ```bash
-curl -X POST http://localhost:3000/forgot-password \
+curl -X POST http://localhost:3000/api/forgot-password \
   -H "Content-Type: application/json" \
   -d '{
     "email": "john.doe@example.com"
@@ -216,13 +215,13 @@ curl -X POST http://localhost:3000/forgot-password \
 ```json
 {
   "success": true,
-  "response": "Le lien de réinitialisation a été envoyé par email."
+  "response": "Si cet email existe, un lien a été envoyé."
 }
 ```
 
 ### 2. Vérifier le Token Reset
 ```bash
-curl -X GET "http://localhost:3000/reset-password/YOUR_RESET_TOKEN"
+curl -X GET "http://localhost:3000/api/reset-password/YOUR_RESET_TOKEN"
 ```
 
 **Réponse Attendue (200):**
@@ -236,10 +235,10 @@ curl -X GET "http://localhost:3000/reset-password/YOUR_RESET_TOKEN"
 
 ### 3. Mettre à Jour le Mot de Passe
 ```bash
-curl -X POST http://localhost:3000/update-password \
+curl -X POST http://localhost:3000/api/update-password \
   -H "Content-Type: application/json" \
   -d '{
-    "email": "john.doe@example.com",
+    "token": "YOUR_RESET_TOKEN",
     "password": "NewSecurePass456"
   }'
 ```
@@ -258,8 +257,7 @@ curl -X POST http://localhost:3000/update-password \
 
 ### 1. Rafraîchir le Token (Refresh)
 ```bash
-curl -X GET http://localhost:3000/refresh \
-  -H "Authorization: Bearer YOUR_OLD_ACCESS_TOKEN" \
+curl -X POST http://localhost:3000/api/refresh \
   -H "Cookie: refreshToken=YOUR_REFRESH_TOKEN"
 ```
 
@@ -272,7 +270,7 @@ curl -X GET http://localhost:3000/refresh \
 
 ### 2. Récupérer Toutes Mes Sessions
 ```bash
-curl -X GET http://localhost:3000/getAllSection/ \
+curl -X GET http://localhost:3000/api/getAllSection/ \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
@@ -293,7 +291,7 @@ curl -X GET http://localhost:3000/getAllSection/ \
 
 ### 3. Révoquer Une Session Spécifique
 ```bash
-curl -X GET http://localhost:3000/revokeSection/1 \
+curl -X DELETE http://localhost:3000/api/revokeSection/1 \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
@@ -307,7 +305,7 @@ curl -X GET http://localhost:3000/revokeSection/1 \
 
 ### 4. Révoquer Toutes les Sessions
 ```bash
-curl -X GET http://localhost:3000/revokeAllSection/ \
+curl -X DELETE http://localhost:3000/api/revokeAllSection/ \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
 ```
 
@@ -321,8 +319,7 @@ curl -X GET http://localhost:3000/revokeAllSection/ \
 
 ### 5. Logout (Déconnexion)
 ```bash
-curl -X POST http://localhost:3000/logout \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+curl -X POST http://localhost:3000/api/logout \
   -H "Cookie: refreshToken=YOUR_REFRESH_TOKEN"
 ```
 
@@ -340,7 +337,7 @@ curl -X POST http://localhost:3000/logout \
 
 ### 1. Redirection vers Google
 ```bash
-curl -X GET http://localhost:3000/auth/google/redirect
+curl -X GET http://localhost:3000/api/Oauth/google/redirect
 ```
 
 Cela redirige vers la page de consentement Google.
@@ -348,7 +345,7 @@ Cela redirige vers la page de consentement Google.
 ### 2. Callback (Automatique)
 Google redirige automatiquement vers:
 ```
-http://localhost:3000/auth/google/callback?code=AUTH_CODE&state=STATE
+http://localhost:3000/api/Oauth/google/callback?code=AUTH_CODE&state=STATE
 ```
 
 Le serveur traite le code et retourne:
@@ -356,7 +353,6 @@ Le serveur traite le code et retourne:
 {
   "success": true,
   "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": 2,
     "email": "user@gmail.com",

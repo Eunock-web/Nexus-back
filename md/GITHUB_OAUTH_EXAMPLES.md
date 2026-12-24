@@ -4,7 +4,7 @@
 
 ### Démarrer l'authentification GitHub
 ```bash
-curl -i http://localhost:3000/auth/github/redirect
+curl -i http://localhost:3000/api/Oauth/github/redirect
 ```
 
 **Réponse:** Redirection 302 vers GitHub
@@ -16,7 +16,7 @@ curl -i http://localhost:3000/auth/github/redirect
 ### Simuler le callback (en production, GitHub le fait automatiquement)
 ```bash
 # Note: Remplacez <authorization_code> par un code réel reçu de GitHub
-curl -X GET "http://localhost:3000/auth/github/callback?code=<authorization_code>"
+curl -X GET "http://localhost:3000/api/Oauth/github/callback?code=<authorization_code>"
 ```
 
 **Réponse Succès (200):**
@@ -25,7 +25,6 @@ curl -X GET "http://localhost:3000/auth/github/callback?code=<authorization_code
   "success": true,
   "message": "Authentification réussie via GitHub",
   "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": 1,
     "email": "user@github.com",
@@ -45,7 +44,7 @@ curl -X GET "http://localhost:3000/auth/github/callback?code=<authorization_code
 
 ### Après authentification, récupérer vos infos
 ```bash
-curl -X GET http://localhost:3000/profileUser \
+curl -X GET http://localhost:3000/api/profileUser \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json"
 ```
@@ -73,7 +72,7 @@ curl -X GET http://localhost:3000/profileUser \
 
 ### Générer un nouvel accessToken
 ```bash
-curl -X GET http://localhost:3000/refresh \
+curl -X POST http://localhost:3000/api/refresh \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json" \
   -b "refreshToken=<your_refresh_token>"
@@ -92,7 +91,7 @@ curl -X GET http://localhost:3000/refresh \
 
 ### Logout et révocation de la session
 ```bash
-curl -X POST http://localhost:3000/logout \
+curl -X POST http://localhost:3000/api/logout \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json" \
   -b "refreshToken=<your_refresh_token>"
@@ -112,7 +111,7 @@ curl -X POST http://localhost:3000/logout \
 
 ### Voir toutes vos sessions connectées
 ```bash
-curl -X GET http://localhost:3000/getAllSection \
+curl -X GET http://localhost:3000/api/getAllSection \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json"
 ```
@@ -144,7 +143,7 @@ curl -X GET http://localhost:3000/getAllSection \
 
 ### Déconnecter une session (ex: autre appareil)
 ```bash
-curl -X GET http://localhost:3000/revokeSection/2 \
+curl -X DELETE http://localhost:3000/api/revokeSection/2 \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json"
 ```
@@ -163,7 +162,7 @@ curl -X GET http://localhost:3000/revokeSection/2 \
 
 ### Déconnecter toutes les autres sessions
 ```bash
-curl -X GET http://localhost:3000/revokeAllSection \
+curl -X DELETE http://localhost:3000/api/revokeAllSection \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json"
 ```
@@ -182,7 +181,7 @@ curl -X GET http://localhost:3000/revokeAllSection \
 
 ### Modifier vos infos de profil
 ```bash
-curl -X POST http://localhost:3000/updateProfile \
+curl -X POST http://localhost:3000/api/updateProfile \
   -H "Authorization: Bearer <your_access_token>" \
   -H "Content-Type: application/json" \
   -d '{
@@ -209,7 +208,7 @@ curl -X POST http://localhost:3000/updateProfile \
 
 1. **Redirection vers GitHub:**
    ```bash
-   curl -i http://localhost:3000/auth/github/redirect
+   curl -i http://localhost:3000/api/Oauth/github/redirect
    ```
    → Redirection 302 vers GitHub
 
@@ -219,13 +218,13 @@ curl -X POST http://localhost:3000/updateProfile \
 3. **Backend traite le callback:**
    ```bash
    # (Fait automatiquement par le navigateur)
-   curl -X GET "http://localhost:3000/auth/github/callback?code=<code_from_github>"
+   curl -X GET "http://localhost:3000/api/Oauth/github/callback?code=<code_from_github>"
    ```
    → JSON avec tokens et utilisateur créé
 
 4. **Frontend stocke le token et utilise l'API:**
    ```bash
-   curl -X GET http://localhost:3000/profileUser \
+   curl -X GET http://localhost:3000/api/profileUser \
      -H "Authorization: Bearer <access_token>"
    ```
 
@@ -246,7 +245,7 @@ Vous pouvez aussi tester avec Postman :
 
 1. **Create a new request:**
    - Method: GET
-   - URL: `http://localhost:3000/auth/github/redirect`
+   - URL: `http://localhost:3000/api/Oauth/github/redirect`
 
 2. **In Authorization tab:**
    - Type: Bearer Token

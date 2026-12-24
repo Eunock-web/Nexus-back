@@ -1,9 +1,16 @@
 import { Router } from "express";
-import { UserController } from "#controllers/auth/user.controller";
-import { asyncHandler } from "#lib/async-handler";
+import {
+  emailLimiter,
+  loginLimiter,
+  otpLimiter,
+  passwordResetLimiter,
+  registerLimiter,
+  twoFactorLimiter,
+} from "#config/rate-limiters";
 import { OtpController } from "#controllers/auth/otp.controller";
-import { AuthMiddleware } from "#middlewares/auth.middleware";
-import { authLimiter } from "../../config/auth.limiter.js";
+import { UserController } from "#controllers/auth/user.controller";
+import { isAuth, isAuthUnlessMfa } from "#middlewares/auth.middleware";
+
 const router = Router();
 
 /**
@@ -65,7 +72,7 @@ const router = Router();
  *       500:
  *         description: Erreur serveur
  */
-router.post("/register", authLimiter, asyncHandler(UserController.register));
+router.post("/register", registerLimiter, UserController.register);
 
 /**
  * @swagger
@@ -110,15 +117,12 @@ router.post("/register", authLimiter, asyncHandler(UserController.register));
  *                 accessToken:
  *                   type: string
  *                   example: "eyJhbGciOiJIUzI1NiIs..."
- *                 refreshToken:
- *                   type: string
- *                   example: "eyJhbGciOiJIUzI1NiIs..."
  *       401:
  *         description: Identifiants invalides
  *       429:
  *         description: Trop de tentatives, réessayez plus tard
  */
-router.post("/login", authLimiter, asyncHandler(UserController.login));
+router.post("/login", loginLimiter, UserController.login);
 
 /**
  * @swagger
@@ -162,7 +166,36 @@ router.post("/login", authLimiter, asyncHandler(UserController.login));
  *       400:
  *         description: Code invalide ou expiré
  */
-router.post("/verify-email", asyncHandler(OtpController.VerifyEmail));
+router.post("/verify-email", otpLimiter, OtpController.verifyEmail);
+
+/**
+ * @swagger
+ * /resend-verification:
+ *   post:
+ *     tags:
+ *       - Authentification
+ *     summary: Renvoyer le code de validation de l'email
+ *     description: La réponse est identique que le compte existe ou non
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: "user@example.com"
+ *     responses:
+ *       200:
+ *         description: Demande prise en compte
+ *       429:
+ *         description: Trop de tentatives
+ */
+router.post("/resend-verification", emailLimiter, OtpController.resendVerification);
 
 /**
  * @swagger
@@ -198,9 +231,48 @@ router.post("/verify-email", asyncHandler(OtpController.VerifyEmail));
  *                   example: true
  *                 response:
  *                   type: string
- *                   example: "Le lien de réinitialisation a été envoyé par email."
+ *                   example: "Si cet email existe, un lien a été envoyé."
  */
-router.post("/forgot-password", asyncHandler(UserController.forgotPassword));
+router.post("/forgot-password", emailLimiter, UserController.forgotPassword);
+
+/**
+ * @swagger
+ * /reset-password/{token}:
+ *   get:
+ *     tags:
+ *       - Récupération de mot de passe
+ *     summary: Vérifier le token de réinitialisation
+ *     description: Valide le token du lien de réinitialisation reçu par email
+ *     parameters:
+ *       - in: path
+ *         name: token
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Token unique du lien de réinitialisation
+ *     responses:
+ *       200:
+ *         description: Token valide
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 response:
+ *                   type: string
+ *                   example: "Token valide."
+ *                 email:
+ *                   type: string
+ *                   format: email
+ *       404:
+ *         description: Token invalide ou déjà utilisé
+ *       410:
+ *         description: Token expiré
+ */
+router.get("/reset-password/:token", passwordResetLimiter, UserController.verifyResetToken);
 
 /**
  * @swagger
@@ -217,13 +289,12 @@ router.post("/forgot-password", asyncHandler(UserController.forgotPassword));
  *           schema:
  *             type: object
  *             required:
- *               - email
+ *               - token
  *               - password
  *             properties:
- *               email:
+ *               token:
  *                 type: string
- *                 format: email
- *                 example: "user@example.com"
+ *                 description: Token reçu dans le lien de réinitialisation
  *               password:
  *                 type: string
  *                 format: password
@@ -241,11 +312,41 @@ router.post("/forgot-password", asyncHandler(UserController.forgotPassword));
  *                   example: true
  *                 response:
  *                   type: string
- *                   example: "Mot de passe mis a jour avec success"
+ *                   example: "Mot de passe mis à jour avec succès"
  *       400:
- *         description: Données manquantes
+ *         description: Données invalides
+ *       404:
+ *         description: Lien invalide ou déjà utilisé
+ *       410:
+ *         description: Lien expiré
  */
-router.post("/update-password", asyncHandler(UserController.updatePassword));
+router.post("/update-password", passwordResetLimiter, UserController.updatePassword);
+
+/**
+ * @swagger
+ * /refresh:
+ *   post:
+ *     tags:
+ *       - Authentification
+ *     summary: Rafraîchir le token d'accès
+ *     description: Utilise le refresh token pour générer un nouvel access token (rotation de session)
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       200:
+ *         description: Nouveau token généré avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 accessToken:
+ *                   type: string
+ *                   example: "eyJhbGciOiJIUzI1NiIs..."
+ *       401:
+ *         description: Non authentifié ou session expirée
+ */
+router.post("/refresh", UserController.refresh);
 
 /**
  * @swagger
@@ -256,7 +357,6 @@ router.post("/update-password", asyncHandler(UserController.updatePassword));
  *     summary: Déconnexion utilisateur
  *     description: Supprime la session et révoque les tokens
  *     security:
- *       - bearerAuth: []
  *       - cookieAuth: []
  *     responses:
  *       200:
@@ -275,56 +375,9 @@ router.post("/update-password", asyncHandler(UserController.updatePassword));
  *       500:
  *         description: Erreur lors de la déconnexion
  */
-router.get("/logout", AuthMiddleware.isAuth, asyncHandler(UserController.logout));
-
-/**
- * @swagger
- * /updateProfile:
- *   post:
- *     tags:
- *       - Profil Utilisateur
- *     summary: Mettre à jour le profil utilisateur
- *     description: Modifie les informations du profil de l'utilisateur connecté
- *     security:
- *       - bearerAuth: []
- *       - cookieAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               firstname:
- *                 type: string
- *                 example: "Jean"
- *               lastname:
- *                 type: string
- *                 example: "Dupont"
- *               avatarUrl:
- *                 type: string
- *                 nullable: true
- *               email:
- *                 type: string
- *                 format: email
- *     responses:
- *       200:
- *         description: Profil mis à jour avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 response:
- *                   type: string
- *                   example: "Profile mis a jour avec success"
- *       401:
- *         description: Non authentifié
- */
-router.post("/updateProfile", AuthMiddleware.isAuth, asyncHandler(UserController.UpdateProfile));
+router.post("/logout", UserController.logout);
+// Conservé pour les clients existants
+router.get("/logout", UserController.logout);
 
 /**
  * @swagger
@@ -336,7 +389,6 @@ router.post("/updateProfile", AuthMiddleware.isAuth, asyncHandler(UserController
  *     description: Génère un secret TOTP et une URL QR Code pour configurer l'authentification 2FA
  *     security:
  *       - bearerAuth: []
- *       - cookieAuth: []
  *     responses:
  *       200:
  *         description: Secret généré avec succès
@@ -359,7 +411,7 @@ router.post("/updateProfile", AuthMiddleware.isAuth, asyncHandler(UserController
  *       500:
  *         description: Erreur lors de la génération
  */
-router.post("/2fa/setup", AuthMiddleware.isAuth, asyncHandler(UserController.setup2FA));
+router.post("/2fa/setup", isAuth, OtpController.setupTwoFactor);
 
 /**
  * @swagger
@@ -406,7 +458,7 @@ router.post("/2fa/setup", AuthMiddleware.isAuth, asyncHandler(UserController.set
  *       429:
  *         description: Trop de tentatives
  */
-router.post("/2fa/verify", authLimiter, asyncHandler(OtpController.verify2FA));
+router.post("/2fa/verify", isAuthUnlessMfa, twoFactorLimiter, OtpController.verifyTwoFactor);
 
 /**
  * @swagger
@@ -416,6 +468,8 @@ router.post("/2fa/verify", authLimiter, asyncHandler(OtpController.verify2FA));
  *       - Authentification à Deux Facteurs (2FA)
  *     summary: desactiver la double authentification
  *     description: Demande a l'utilisateur de saisir le code de l'otp lorsqu'il clique sur le bouton de desactivation de la 2FA
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -447,164 +501,7 @@ router.post("/2fa/verify", authLimiter, asyncHandler(OtpController.verify2FA));
  *       429:
  *         description: Trop de tentatives
  */
-router.post("/2fa/disable", authLimiter, asyncHandler(UserController.disable));
-
-/**
- * @swagger
- * /:
- *   get:
- *     tags:
- *       - Utilisateurs
- *     summary: Récupérer tous les utilisateurs
- *     description: Retourne la liste de tous les utilisateurs du système
- *     responses:
- *       200:
- *         description: Liste des utilisateurs récupérée avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 users:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/User'
- *       500:
- *         description: Erreur serveur
- */
-router.get("/", asyncHandler(UserController.getAll));
-
-/**
- * @swagger
- * /refresh:
- *   get:
- *     tags:
- *       - Authentification
- *     summary: Rafraîchir le token d'accès
- *     description: Utilise le refresh token pour générer un nouvel access token (rotation de session)
- *     security:
- *       - bearerAuth: []
- *       - cookieAuth: []
- *     responses:
- *       200:
- *         description: Nouveau token généré avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 accessToken:
- *                   type: string
- *                   example: "eyJhbGciOiJIUzI1NiIs..."
- *       401:
- *         description: Non authentifié ou session expirée
- */
-router.post("/refresh", asyncHandler(UserController.refresh));
-
-/**
- * @swagger
- * /{id}:
- *   get:
- *     tags:
- *       - Utilisateurs
- *     summary: Récupérer un utilisateur par ID
- *     description: Retourne les informations d'un utilisateur spécifique
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: integer
- *         example: 1
- *     responses:
- *       200:
- *         description: Utilisateur trouvé
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 user:
- *                   $ref: '#/components/schemas/User'
- *       404:
- *         description: Utilisateur non trouvé
- *       500:
- *         description: Erreur serveur
- */
-router.get("/:id", asyncHandler(UserController.getById));
-
-/**
- * @swagger
- * /revokeSection/{sessionId}:
- *   get:
- *     tags:
- *       - Sessions
- *     summary: Révoquer une session spécifique
- *     description: Supprime une session active de l'utilisateur connecté
- *     security:
- *       - bearerAuth: []
- *       - cookieAuth: []
- *     parameters:
- *       - in: path
- *         name: sessionId
- *         required: true
- *         schema:
- *           type: integer
- *         example: 1
- *     responses:
- *       200:
- *         description: Session supprimée avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 response:
- *                   type: string
- *                   example: "Session spécifique supprimée avec succès"
- *       401:
- *         description: Non authentifié
- */
-router.get("/revokeSection/:sessionId", AuthMiddleware.isAuth, asyncHandler(UserController.revokeSession));
-
-/**
- * @swagger
- * /revokeAllSection/:
- *   get:
- *     tags:
- *       - Sessions
- *     summary: Révoquer toutes les sessions
- *     description: Supprime TOUTES les sessions actives de l'utilisateur connecté
- *     security:
- *       - bearerAuth: []
- *       - cookieAuth: []
- *     responses:
- *       200:
- *         description: Toutes les sessions supprimées avec succès
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success:
- *                   type: boolean
- *                   example: true
- *                 response:
- *                   type: string
- *                   example: "Toutes les sessions ont été révoquées"
- *       401:
- *         description: Non authentifié
- */
-router.get("/revokeAllSection/", AuthMiddleware.isAuth, asyncHandler(UserController.revokeAllSession));
+router.post("/2fa/disable", isAuth, twoFactorLimiter, OtpController.disableTwoFactor);
 
 /**
  * @swagger
@@ -616,7 +513,6 @@ router.get("/revokeAllSection/", AuthMiddleware.isAuth, asyncHandler(UserControl
  *     description: Retourne les informations complètes de l'utilisateur authentifié
  *     security:
  *       - bearerAuth: []
- *       - cookieAuth: []
  *     responses:
  *       200:
  *         description: Profil utilisateur récupéré avec succès
@@ -633,11 +529,62 @@ router.get("/revokeAllSection/", AuthMiddleware.isAuth, asyncHandler(UserControl
  *       401:
  *         description: Non authentifié
  */
-router.get("/profileUser", AuthMiddleware.isAuth, asyncHandler(UserController.UserProfile));
+router.get("/profileUser", isAuth, UserController.getProfile);
 
 /**
  * @swagger
- * /getAllSection/:
+ * /updateProfile:
+ *   post:
+ *     tags:
+ *       - Profil Utilisateur
+ *     summary: Mettre à jour le profil utilisateur
+ *     description: Modifie les informations du profil de l'utilisateur connecté
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 description: Requis pour changer l'email ou le mot de passe
+ *               firstname:
+ *                 type: string
+ *                 example: "Jean"
+ *               lastname:
+ *                 type: string
+ *                 example: "Dupont"
+ *               avatarUrl:
+ *                 type: string
+ *                 nullable: true
+ *               email:
+ *                 type: string
+ *                 format: email
+ *     responses:
+ *       200:
+ *         description: Profil mis à jour avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 response:
+ *                   type: string
+ *                   example: "Profil mis à jour avec succès"
+ *       401:
+ *         description: Non authentifié
+ */
+router.post("/updateProfile", isAuth, UserController.updateProfile);
+
+/**
+ * @swagger
+ * /getAllSection:
  *   get:
  *     tags:
  *       - Sessions
@@ -645,7 +592,6 @@ router.get("/profileUser", AuthMiddleware.isAuth, asyncHandler(UserController.Us
  *     description: Affiche toutes les sessions actives de l'utilisateur connecté
  *     security:
  *       - bearerAuth: []
- *       - cookieAuth: []
  *     responses:
  *       200:
  *         description: Sessions récupérées avec succès
@@ -674,26 +620,28 @@ router.get("/profileUser", AuthMiddleware.isAuth, asyncHandler(UserController.Us
  *       401:
  *         description: Non authentifié
  */
-router.get("/getAllSection/", AuthMiddleware.isAuth, asyncHandler(UserController.getAllSection));
+router.get("/getAllSection", isAuth, UserController.getSessions);
 
 /**
  * @swagger
- * /reset-password/{token}:
- *   get:
+ * /revokeSection/{sessionId}:
+ *   delete:
  *     tags:
- *       - Récupération de mot de passe
- *     summary: Vérifier le token de réinitialisation
- *     description: Valide le token du lien de réinitialisation reçu par email
+ *       - Sessions
+ *     summary: Révoquer une session spécifique
+ *     description: Supprime une session active de l'utilisateur connecté
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: token
+ *         name: sessionId
  *         required: true
  *         schema:
- *           type: string
- *         description: Token unique du lien de réinitialisation
+ *           type: integer
+ *         example: 1
  *     responses:
  *       200:
- *         description: Token valide
+ *         description: Session supprimée avec succès
  *         content:
  *           application/json:
  *             schema:
@@ -704,16 +652,107 @@ router.get("/getAllSection/", AuthMiddleware.isAuth, asyncHandler(UserController
  *                   example: true
  *                 response:
  *                   type: string
- *                   example: "Token valide."
- *                 email:
- *                   type: string
- *                   format: email
- *       404:
- *         description: Token invalide ou déjà utilisé
- *       410:
- *         description: Token expiré
+ *                   example: "Session spécifique supprimée avec succès"
+ *       401:
+ *         description: Non authentifié
  */
-router.get("/reset-password/:token", asyncHandler(UserController.verifyResetToken));
+router.delete("/revokeSection/:sessionId", isAuth, UserController.revokeSession);
+
+/**
+ * @swagger
+ * /revokeAllSection:
+ *   delete:
+ *     tags:
+ *       - Sessions
+ *     summary: Révoquer toutes les sessions
+ *     description: Supprime TOUTES les sessions actives de l'utilisateur connecté
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Toutes les sessions supprimées avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 response:
+ *                   type: string
+ *                   example: "Toutes les sessions ont été révoquées"
+ *       401:
+ *         description: Non authentifié
+ */
+router.delete("/revokeAllSection", isAuth, UserController.revokeAllSessions);
+
+/**
+ * @swagger
+ * /:
+ *   get:
+ *     tags:
+ *       - Utilisateurs
+ *     summary: Récupérer les utilisateurs visibles
+ *     description: Retourne l'utilisateur connecté et les membres de ses espaces de travail
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Liste des utilisateurs récupérée avec succès
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 users:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/User'
+ *       500:
+ *         description: Erreur serveur
+ */
+router.get("/", isAuth, UserController.getAll);
+
+/**
+ * @swagger
+ * /{id}:
+ *   get:
+ *     tags:
+ *       - Utilisateurs
+ *     summary: Récupérer un utilisateur par ID
+ *     description: Retourne les informations d'un utilisateur spécifique
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         example: 1
+ *     responses:
+ *       200:
+ *         description: Utilisateur trouvé
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 user:
+ *                   $ref: '#/components/schemas/User'
+ *       404:
+ *         description: Utilisateur non trouvé
+ *       500:
+ *         description: Erreur serveur
+ */
+// En dernier, sinon cette route capturerait /profileUser, /getAllSection...
+router.get("/:id", isAuth, UserController.getById);
 
 export default router;
-0

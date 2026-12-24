@@ -1,43 +1,28 @@
-import { jwtVerify } from "jose";
+import { UnauthorizedException } from "#lib/exceptions";
+import { TokenType, verifyToken } from "#lib/jwt";
 
+export function getBearerToken(req) {
+  const [scheme, token] = req.headers.authorization?.split(" ") ?? [];
+  return scheme?.toLowerCase() === "bearer" ? token : undefined;
+}
 
-export class AuthMiddleware{
-    static async isAuth(req, res, next){
-        // Récupération du token depuis le header Authorization ou le cookie
-        let token = req.cookies.refreshToken;
-        
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            token = authHeader.split(' ')[1];
-        }
+/**
+ * Seul un access token envoyé dans le header Authorization est accepté.
+ * Le cookie refreshToken ne sert qu'à /refresh et /logout.
+ */
+export async function isAuth(req, res, next) {
+  const token = getBearerToken(req);
 
-        if(!token){
-            return res.status(401).json({ message: "Accès refusé. Token manquant." });
-        }
+  if (!token) {
+    throw new UnauthorizedException("Accès refusé. Token manquant.");
+  }
 
-        try{
-            // Encodage de la cle secrete pour la verification du payload
-            const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+  const { userId } = await verifyToken(token, TokenType.ACCESS);
+  req.user = { id: userId };
+  next();
+}
 
-            // Verification du token
-            const {payload} = await jwtVerify(token, secret);
-
-            // Sécurité supplémentaire : Vérifier si c'est un token MFA temporaire
-            if (payload.type === 'mfa') {
-                return res.status(403).json({ message: "Veuillez valider l'étape 2FA." });
-            }
-
-            // Injecter les infos de l'utilisateur dans 'req' pour les routes suivantes
-            req.user = {
-                id: payload.sub,
-                // email: payload.email
-            };
-
-            next(); 
-        }catch (error) {
-            console.error("JWT Verification Error:", error.message);
-            return res.status(401).json({ message: "Token invalide ou expiré." });
-        }
-    }
-
+/** Seconde étape de connexion : le token MFA du corps remplace l'access token. */
+export function isAuthUnlessMfa(req, res, next) {
+  return req.body?.mfaToken ? next() : isAuth(req, res, next);
 }

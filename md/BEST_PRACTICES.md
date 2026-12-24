@@ -26,14 +26,9 @@ const validatedData = validateData(registerSchema, req.body);
 #### 2. Utiliser des Tokens JWT avec Expiration
 ```javascript
 // BON ✅
-const accessToken = await signToken(
-  { sub: userId, isFullAuth: true }, 
-  '15m'  // 15 minutes
-);
-const refreshToken = await signToken(
-  { sub: userId }, 
-  '7d'   // 7 jours
-);
+// Le type empêche d'utiliser un refresh token comme access token
+const accessToken = await signToken(userId, TokenType.ACCESS, '15m');
+const refreshToken = await signToken(userId, TokenType.REFRESH, '7d');
 ```
 
 #### 3. Stocker les Refresh Tokens en Cookies HTTP-Only
@@ -58,8 +53,8 @@ const hashedPassword = await argon2.hash(password);
 #### 5. Rate Limiting sur les Routes Sensibles
 ```javascript
 // BON ✅
-router.post("/login", authLimiter, asyncHandler(UserController.login));
-router.post("/2fa/verify", authLimiter, asyncHandler(OtpController.verify2FA));
+router.post("/login", loginLimiter, UserController.login);
+router.post("/2fa/verify", isAuthUnlessMfa, twoFactorLimiter, OtpController.verifyTwoFactor);
 ```
 
 #### 6. Valider l'Email avec Code OTP
@@ -323,9 +318,13 @@ static async register(req, res) {
 ```javascript
 // MAUVAIS ❌
 static async register(req, res) {
-  const user = await UserService.register(req.body);
-  res.json(user);  // Pas de try/catch!
+  try {
+    // ...
+  } catch (error) {
+    res.json({ success: false });  // Statut 200 et erreur jamais journalisée
+  }
 }
+// BON ✅ : laisser remonter l'erreur, le middleware errorHandler s'en charge
 ```
 
 #### 4. ❌ Magic Strings
@@ -371,7 +370,7 @@ POST /login        // Action (pas GET!)
 GET /profileUser   // Récupérer une ressource
 POST /updateProfile // Modifier une ressource
 DELETE /sessions    // Supprimer des sessions
-GET /refresh       // Obtenir une nouvelle ressource
+POST /refresh       // Obtenir une nouvelle ressource
 ```
 
 #### 4. Nommer les Routes Clairement
@@ -388,7 +387,7 @@ GET /reset-password/:token
 POST /2fa/setup
 POST /2fa/verify
 GET /getAllSection/
-GET /revokeSection/:sessionId
+DELETE /revokeSection/:sessionId
 ```
 
 ### ❌ À ÉVITER
@@ -555,7 +554,7 @@ EMAIL_PASSWORD=password
 # OAuth
 GOOGLE_ID_CLIENT=xxx
 GOOGLE_CLIENT_SECRET=xxx
-GOOGLE_REDIRECT_URI=https://yourdomain.com/auth/google/callback
+GOOGLE_REDIRECT_URI=https://yourdomain.com/api/Oauth/google/callback
 
 # Frontend
 FRONTEND_URL=https://yourdomain.com

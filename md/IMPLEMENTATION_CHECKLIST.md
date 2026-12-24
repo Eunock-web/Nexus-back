@@ -26,8 +26,8 @@
 
 ### ✅ Routes OAuth
 - [x] **`src/routes/auth/oauth.routes.js`**
-  - Ajout: Route GET `/auth/github/redirect`
-  - Ajout: Route GET `/auth/github/callback`
+  - Ajout: Route GET `/api/Oauth/github/redirect`
+  - Ajout: Route GET `/api/Oauth/github/callback`
   - Amélioration: Documentation Swagger complète
   - Status: ✅ Testé et Fonctionnel
 
@@ -99,8 +99,8 @@
 ### GitHub OAuth Routes
 | Route | Méthode | Description | Statut |
 |-------|---------|-------------|--------|
-| `/auth/github/redirect` | GET | Démarre l'authentification | ✅ Implémenté |
-| `/auth/github/callback` | GET | Traite le callback | ✅ Implémenté |
+| `/api/Oauth/github/redirect` | GET | Démarre l'authentification | ✅ Implémenté |
+| `/api/Oauth/github/callback` | GET | Traite le callback | ✅ Implémenté |
 
 ### Utilisateur Authentifié (Tous les types)
 | Route | Méthode | Description | Statut |
@@ -110,8 +110,8 @@
 | `/logout` | POST | Déconnecte | ✅ Existant |
 | `/refresh` | GET | Rafraîchit token | ✅ Existant |
 | `/getAllSection` | GET | Liste sessions | ✅ Existant |
-| `/revokeSection/:id` | GET | Révoque session | ✅ Existant |
-| `/revokeAllSection` | GET | Révoque tout | ✅ Existant |
+| `/revokeSection/:id` | DELETE | Révoque session | ✅ Existant |
+| `/revokeAllSection` | DELETE | Révoque tout | ✅ Existant |
 
 ---
 
@@ -175,7 +175,7 @@
 ```env
 GITHUB_ID_CLIENT=Ov23lizLxQ2GDSK3HEN1
 GITHUB_CLIENT_SECRET=545d27bbb6e827385675b75478da38d5d2a2219c
-GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
+GITHUB_REDIRECT_URI=http://localhost:3000/api/Oauth/github/callback
 ```
 
 ### ✅ Dépendances (Toutes Existantes)

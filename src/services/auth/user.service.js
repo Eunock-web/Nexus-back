@@ -1,179 +1,62 @@
+import { hashToken } from "#lib/crypto";
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from "#lib/exceptions";
+import { hashPassword, verifyPassword } from "#lib/password";
 import prisma from "#lib/prisma";
-import {  hashPassword, verifyPassword } from "#lib/password";
-import { ConflictException, UnauthorizedException, NotFoundException } from "#lib/exceptions";
-import { signToken } from "#lib/jwt";
+import { SessionService } from "#services/auth/session.service";
 
+/** Utilisateurs visibles par `userId` : lui-même et les membres de ses espaces de travail. */
+const visibleTo = (userId) => ({
+  OR: [
+    { id: userId },
+    {
+      workSpaceMembers: {
+        some: { workspace: { workSpaceMembers: { some: { userId } } } },
+      },
+    },
+  ],
+});
 
 export class UserService {
-
-  
-  static async register(data) {
-
-    //Verification si les données ont bien été reçu
-    if(!data){
-      throw new NotFoundException("Donnée non reçus");
+  static async register({ password, ...profile }) {
+    const existingUser = await prisma.user.findUnique({ where: { email: profile.email } });
+    if (existingUser) {
+      throw new ConflictException("Cet email est déjà utilisé");
     }
 
-    //Recupeation des données
-    const { email, firstname, lastname, password, avatarUrl} = data;
-
-    try{
-      //Verification si l'utilisateur existe deja dans la base de donnée(unicité de l'utilisateur)
-      const verifyuser =await prisma.user.findUnique({where: {
-        email : email
-      }});
-      if(verifyuser){
-        throw new ConflictException('l\'Utilisateur existe dejà');
-      }
-
-      //Hashage du mot de passe
-      const passwordHash = await hashPassword(password);
-
-      const user = await prisma.user.create({
-        data : {
-          email ,
-          firstname,
-          lastname ,
-          password : passwordHash,
-          avatarUrl
-        }
-      });
-
-      return user;
-
-    }catch(error){
-      // Gestion des erreurs Prisma (ex: email déjà existant)
-      if (error.code === 'P2002') {
-        throw new Error("Cet email est déjà utilisé");
-      }
-      throw error;
-    }
-  }
-
-  static async  login(email, password, meta) {
-      const user = await prisma.user.findUnique({ where: { email } });
-      
-      // Vérification sécurité de base
-      if (!user) throw new UnauthorizedException("Identifiants invalides");
-
-      const passwordConfirmation = await verifyPassword(user.password, password);
-      if (!passwordConfirmation) throw new UnauthorizedException("Identifiants invalides");
-
-      // CAS 2FA : Si activé, on génère juste un token temporaire
-      if (user.twoFactorEnable) {
-          // Token jose avec un flag "type: mfa" valide 5 minutes
-          const mfaToken = await signToken({ sub: user.id, type: 'mfa' }, '5m');
-          return { requires2FA: true, mfaToken };
-      }
-    
-      // CAS NORMAL : On génère la session et les tokens finaux
-      return await this.finalizeLogin(user, meta);
-  }
-
-  // Fonction utilitaire pour éviter la répétition (sera aussi utilisée par verify2FA)
-  static async finalizeLogin(user, meta) {
-      const refreshToken = await signToken({ sub: user.id }, '7d');
-      const accessToken = await signToken({ sub: user.id }, '15m');
-      const expirateAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-      await prisma.session.create({
-          data: {
-              userId: user.id,
-              refreshToken: refreshToken,
-              userAgent: meta.userAgent,
-              ipAddress: meta.ipAddress,
-              expirates: expirateAt
-          }
-      });
-
-      return { accessToken, refreshToken };
-  }
-
-  
-  /**
-   * Cette fonction se charge de modifier le mot de passe de l'utilisateur apres que celui ci ai validé le forgotPassword
-   */
-  static async updatePassword(email, password){
-    //Rechercher l'utilisateur en fonction de son mail
-    const user = await prisma.user.findUnique({where : {email : email}});
-
-    if(!user){
-       throw new NotFoundException("Utilisateur innexistant");
-    }
-
-    //Hachage du mot de passe
-    const passwordHash = await hashPassword(password);
-
-
-    if(email == user.email){
-      await prisma.user.update({
-        where : {email : email},
-        data : {
-          password : passwordHash
-        }
-      })
-
-      return {
-        success : true
-      }
-    }else{
-      return {
-        success : false
-      }
-    }
-  }
-
-  /**
-   * 
-   * @param {*} email 
-   */
-  static async RevokeAllSession(userid){
-    //Suppression de toutes les sessions en rapport avec l'userId donnée
-    await prisma.session.deleteMany({where : {userId : userid}})
-
-    return {
-      success : true
-    }
-
-  }
-
-  static async RevokeSession(userid, sessionId){
-    //Suppression de toutes les sessions de l'utilisateur en fonction de l'id de session
-
-    const sessiondel = await prisma.session.deleteMany({where : {id : sessionId, userId : userid}})
-    if(!sessiondel.count == 0){
-       throw new NotFoundException("Session introuvable");
-    }
-
-    return {
-      success : true
-    }
-
-  }
-
-  static async getAllSection(userId){
-    const userSession = await prisma.session.findMany({where : 
-      {userId : userId},
-      select: {
-            id: true,
-            userAgent: true,
-            ipAddress: true,
-            createdAt: true 
-        }
+    return prisma.user.create({
+      data: { ...profile, password: await hashPassword(password) },
     });
+  }
 
-    return {
-      success : true,
-      response : userSession
+  static async login(email, password, meta) {
+    const user = await prisma.user.findUnique({ where: { email } });
+
+    if (!(await verifyPassword(user?.password, password))) {
+      throw new UnauthorizedException("Identifiants invalides");
     }
+
+    return SessionService.startLogin(user, meta);
   }
 
-
-  static async findAll() {
-    return prisma.user.findMany();
+  static async findVisibleUsers(userId) {
+    return prisma.user.findMany({ where: visibleTo(userId), orderBy: { id: "asc" } });
   }
 
-  //Fonction pour la recherche d'un utilisateur specifique (peut etre utilise pour le profile de l'utilisateur)
+  static async findVisibleById(id, userId) {
+    const user = await prisma.user.findFirst({ where: { id, ...visibleTo(userId) } });
+
+    if (!user) {
+      throw new NotFoundException("Utilisateur non trouvé");
+    }
+
+    return user;
+  }
+
   static async findById(id) {
     const user = await prisma.user.findUnique({ where: { id } });
 
@@ -183,95 +66,118 @@ export class UserService {
 
     return user;
   }
-  
-  //Fonction pour modifier les informations d'un utilisateur
-  static async updateProfile(userId, data){
 
-    const {email, firstname, lastname, password, avatarUrl} = data  
+  /**
+   * Met à jour les champs fournis. Changer l'email ou le mot de passe exige le mot de passe actuel :
+   * un access token volé ne suffit pas à prendre le contrôle du compte.
+   * @param {String} [currentRefreshToken] - Session à conserver si le mot de passe change
+   */
+  static async updateProfile(userId, data, currentRefreshToken) {
+    const { email, password, currentPassword, ...profile } = data;
+    const user = await this.findById(userId);
+    const emailChanged = email !== undefined && email !== user.email;
 
-    const passwordHash = await hashPassword(password);
-    await prisma.user.update({
-      where : {id: userId},
-      data : {
-        email,
-        firstname,
-        lastname,
-        password : passwordHash,
-        avatarUrl
+    if (emailChanged || password !== undefined) {
+      if (!user.password) {
+        throw new BadRequestException(
+          "Définissez d'abord un mot de passe avec « mot de passe oublié ».",
+        );
       }
-    })    
-
-    return {
-      success : true
+      if (!currentPassword || !(await verifyPassword(user.password, currentPassword))) {
+        throw new BadRequestException("Mot de passe actuel incorrect");
+      }
     }
+
+    const passwordHash = password && (await hashPassword(password));
+
+    return prisma.$transaction(async (tx) => {
+      if (emailChanged) {
+        // Les codes et liens envoyés à l'ancienne adresse ne doivent plus fonctionner
+        await tx.otpModel.deleteMany({ where: { email: user.email } });
+      }
+      if (passwordHash) {
+        await tx.session.deleteMany({
+          where: {
+            userId,
+            ...(currentRefreshToken && { refreshToken: { not: hashToken(currentRefreshToken) } }),
+          },
+        });
+      }
+
+      const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...profile,
+          password: passwordHash,
+          ...(emailChanged && { email, isVerified: false }),
+        },
+      });
+
+      return { user: updatedUser, emailChanged };
+    });
   }
 
   /**
-   * Trouve ou crée un utilisateur via OAuth (Google, Facebook, etc.)
-   * Crée automatiquement un utilisateur s'il n'existe pas
-   * @param {Object} oAuthData - Les données provenant du provider OAuth
-   * @param {String} oAuthData.email - Email de l'utilisateur
-   * @param {String} oAuthData.name - Nom complet de l'utilisateur
-   * @param {String} oAuthData.picture - URL de l'avatar
-   * @param {String} oAuthData.provider - Nom du provider (google, facebook, etc.)
+   * Trouve ou crée l'utilisateur d'une connexion OAuth, puis démarre sa connexion.
+   * L'email doit avoir été vérifié par le provider.
+   * @param {Object} oAuthData
+   * @param {String} oAuthData.email - Email vérifié de l'utilisateur
+   * @param {String} [oAuthData.name] - Nom complet de l'utilisateur
+   * @param {String} [oAuthData.picture] - URL de l'avatar
+   * @param {String} oAuthData.provider - Nom du provider (google, github)
    * @param {String} oAuthData.providerAccountId - ID unique du compte chez le provider
    * @param {Object} meta - Métadonnées de la session (userAgent, ipAddress)
-   * @returns {Object} - Les tokens (accessToken, refreshToken)
    */
-  static async findOrCreateOAuthUser(oAuthData, meta) {
-    const { email, name, picture, provider, providerAccountId } = oAuthData;
+  static async loginWithOAuth(oAuthData, meta) {
+    const { provider, providerAccountId } = oAuthData;
 
-    try {
-      // Chercher l'utilisateur par email
-      let user = await prisma.user.findUnique({ where: { email } });
+    // L'identifiant du provider prime sur l'email, qui peut changer
+    const account = await prisma.oAuth.findUnique({
+      where: { provider_providerAccountId: { provider, providerAccountId } },
+      include: { user: true },
+    });
 
-      // Si l'utilisateur n'existe pas, le créer
+    const user = account?.user ?? (await this.#linkOAuthAccount(oAuthData));
+    return SessionService.startLogin(user, meta);
+  }
+
+  static async #linkOAuthAccount({ email, name, picture, provider, providerAccountId }) {
+    const oauths = { create: { type: "oauth", provider, providerAccountId } };
+
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { email } });
+
       if (!user) {
-        // Séparer le nom et le prénom
-        const nameParts = name ? name.split(' ') : ['', ''];
-        const firstname = nameParts[0] || '';
-        const lastname = nameParts.slice(1).join(' ') || '';
-
-        user = await prisma.user.create({
+        const [firstname, ...lastnameParts] = name?.trim().split(/\s+/) ?? [];
+        return tx.user.create({
           data: {
             email,
             firstname,
-            lastname,
+            lastname: lastnameParts.join(" ") || undefined,
             avatarUrl: picture,
-            isVerified: true, // Les utilisateurs OAuth sont directement vérifiés
-            password: null // Pas de mot de passe pour les utilisateurs OAuth
-          }
+            isVerified: true,
+            oauths,
+          },
         });
       }
 
-      // Vérifier si le compte OAuth est déjà lié
-      const existingOAuth = await prisma.oAuth.findUnique({
-        where: {
-          provider_providerAccountId: {
-            provider,
-            providerAccountId
-          }
-        }
+      if (user.isVerified) {
+        return tx.user.update({ where: { id: user.id }, data: { oauths } });
+      }
+
+      // Le compte existant n'a jamais prouvé posséder cet email : quelqu'un d'autre a pu
+      // l'ouvrir à l'avance. On retire ses accès avant de le remettre au vrai propriétaire.
+      await tx.session.deleteMany({ where: { userId: user.id } });
+      return tx.user.update({
+        where: { id: user.id },
+        data: {
+          isVerified: true,
+          password: null,
+          twoFactorEnable: false,
+          twoFactorSecret: null,
+          oauths,
+        },
       });
-
-      // Si ce n'est pas lié, créer la liaison OAuth
-      if (!existingOAuth) {
-        await prisma.oAuth.create({
-          data: {
-            userId: user.id,
-            type: "oauth",
-            provider,
-            providerAccountId
-          }
-        });
-      }
-
-      // Finaliser la connexion (créer la session et retourner les tokens)
-      return await this.finalizeLogin(user, meta);
-
-    } catch (error) {
-      throw error;
-    }
+    });
   }
 }
-

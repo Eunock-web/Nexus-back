@@ -1,72 +1,26 @@
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import dotenv from "dotenv";
-import swaggerUi from 'swagger-ui-express';
+import app from "./app.js";
+import { env } from "#config/env";
+import { logger } from "#lib/logger";
+import prisma from "#lib/prisma";
 
-dotenv.config();
+const server = app.listen(env.PORT, (error) => {
+  if (error) {
+    logger.fatal({ err: error }, "Impossible de démarrer le serveur");
+    process.exit(1);
+  }
+  logger.info(`Serveur démarré sur http://localhost:${env.PORT}`);
+  logger.info(`Documentation Swagger disponible sur http://localhost:${env.PORT}/api-docs`);
+});
 
-import { logger, httpLogger } from "#lib/logger";
-import { errorHandler } from "#middlewares/error-handler";
-import { notFoundHandler } from "#middlewares/not-found";
-import userRouter from "#routes/auth/user.routes";
-import oauthRouter from "#routes/auth/oauth.routes";
-import workspaceRouter from "#routes/workspace/workspace.route";
-import cookieParser from 'cookie-parser';
-import { specs } from "#lib/swagger";
-import projectRouter from "#routes/workspace/project.route";
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(cookieParser());
-
-// Middlewares
-app.use(helmet());
-app.use(httpLogger);
-app.use(express.json());
-app.get('/favicon.ico', (req, res) => res.status(204).end());
-app.set('trust proxy', 1);
-
-//Gestion du probleme de cors
-app.use(cors({
-  origin: "http://localhost:5173", // L'URL exacte de votre Front-end
-  credentials: true,               // Autorise l'envoi des cookies
-  methods: ["GET", "POST", "PUT", "DELETE"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
-
-
-// Documentation Swagger
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(specs, {
-  swaggerOptions: {
-    persistAuthorization: true,
-  },
-  customCss: '.topbar { display: none }',
-}));
-
-// Routes
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "API Express opérationnelle",
-    documentation: "Consultez http://localhost:3000/api-docs pour la documentation Swagger"
+// Laisse les requêtes en cours se terminer avant de fermer la base
+function shutdown(signal) {
+  logger.info(`${signal} reçu, arrêt du serveur`);
+  server.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
   });
-});
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
 
-// Utilisation des routes
-app.use("/api", userRouter); // Pour garder /register et /login à la racine
-app.use("/api/Oauth", oauthRouter); // Routes OAuth
-app.use("/api/workspace", workspaceRouter); // Routes Workspace
-app.use("/api/project", projectRouter); // Routes project
-
-// 404 handler
-app.use(notFoundHandler);
-
-// Global error handler
-app.use(errorHandler);
-
-app.listen(PORT, () => {
-  logger.info(`Serveur démarré sur http://localhost:${PORT}`);
-  logger.info(`📚 Documentation Swagger disponible sur http://localhost:${PORT}/api-docs`);
-});
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));

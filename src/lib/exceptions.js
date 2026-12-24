@@ -20,8 +20,8 @@ export class UnauthorizedException extends HttpException {
 }
 
 export class ForbiddenException extends HttpException {
-  constructor(message = "Forbidden") {
-    super(403, message);
+  constructor(message = "Forbidden", details = null) {
+    super(403, message, details);
   }
 }
 
@@ -39,7 +39,6 @@ export class ConflictException extends HttpException {
 
 export class ValidationException extends HttpException {
   constructor(errors) {
-    super(400, "Validation Failed", errors);
+    super(400, "Données invalides", errors);
   }
 }
-

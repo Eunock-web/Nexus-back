@@ -1,7 +1,9 @@
-// src/templates/invitationTemplate.js
+import { escapeHtml } from "#lib/html";
 
-export const invitationTemplate = (invitationLink, inviterName, projectName, workspaceName) => {
-    return `
+export const INVITATION_LIFETIME_DAYS = 7;
+
+export const invitationTemplate = ({ invitationLink, inviterName, workspaceName }) => {
+  return `
     <!DOCTYPE html>
     <html>
     <head>
@@ -32,8 +34,6 @@ export const invitationTemplate = (invitationLink, inviterName, projectName, wor
             .divider { height: 1px; background: linear-gradient(to right, transparent, #e2e8f0, transparent); margin: 30px 0; }
             .footer { background-color: #f7fafc; padding: 30px; text-align: center; }
             .footer-text { font-size: 13px; color: #718096; line-height: 1.6; margin-bottom: 15px; }
-            .social-links { margin: 20px 0; }
-            .social-link { display: inline-block; margin: 0 8px; color: #a0aec0; text-decoration: none; font-size: 12px; }
             .copyright { font-size: 12px; color: #a0aec0; margin-top: 20px; }
             
             @media only screen and (max-width: 600px) {
@@ -64,23 +64,14 @@ export const invitationTemplate = (invitationLink, inviterName, projectName, wor
                 </p>
                 
                 <p class="message">
-                    <strong>${inviterName}</strong> vous invite à rejoindre un espace de travail sur <strong>Nexus</strong>, 
+                    <strong>${escapeHtml(inviterName || "Un membre de Nexus")}</strong> vous invite à rejoindre un espace de travail sur <strong>Nexus</strong>, 
                     la plateforme de gestion de projet qui simplifie la collaboration d'équipe.
                 </p>
                 
-                ${workspaceName ? `
                 <div class="highlight">
                     <div class="highlight-title">Espace de travail</div>
-                    <div class="highlight-content">${workspaceName}</div>
+                    <div class="highlight-content">${escapeHtml(workspaceName)}</div>
                 </div>
-                ` : ''}
-                
-                ${projectName ? `
-                <div class="highlight">
-                    <div class="highlight-title">Projet</div>
-                    <div class="highlight-content">${projectName}</div>
-                </div>
-                ` : ''}
                 
                 <div class="button-container">
                     <a href="${invitationLink}" class="button">Accepter l'invitation</a>
@@ -112,7 +103,7 @@ export const invitationTemplate = (invitationLink, inviterName, projectName, wor
                 <div class="divider"></div>
                 
                 <p class="message" style="font-size: 13px; color: #718096;">
-                    <strong>Note :</strong> Ce lien d'invitation est valable pendant 7 jours. 
+                    <strong>Note :</strong> Ce lien d'invitation est valable pendant ${INVITATION_LIFETIME_DAYS} jours. 
                     Si vous n'êtes pas à l'origine de cette demande ou si vous ne souhaitez pas rejoindre 
                     cet espace, vous pouvez ignorer cet e-mail en toute sécurité.
                 </p>
@@ -128,12 +119,6 @@ export const invitationTemplate = (invitationLink, inviterName, projectName, wor
                 <p class="footer-text">
                     Vous recevez cet e-mail car quelqu'un vous a invité à rejoindre un espace de travail sur Nexus.
                 </p>
-                
-                <div class="social-links">
-                    <a href="#" class="social-link">Site Web</a> · 
-                    <a href="#" class="social-link">Aide</a> · 
-                    <a href="#" class="social-link">Confidentialité</a>
-                </div>
                 
                 <div class="copyright">
                     &copy; 2026 Nexus-App. Tous droits réservés.

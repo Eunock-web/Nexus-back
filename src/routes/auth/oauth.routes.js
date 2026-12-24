@@ -1,12 +1,11 @@
-import express from 'express';
-import { OAuthController } from '#controllers/OAuth/auth.controller';
-import { asyncHandler } from '#lib/async-handler';
+import { Router } from "express";
+import { OAuthController } from "#controllers/OAuth/auth.controller";
 
-const oauthRouter = express.Router();
+const oauthRouter = Router();
 
 /**
  * @swagger
- * /auth/google/redirect:
+ * /Oauth/google/redirect:
  *   get:
  *     tags:
  *       - OAuth - Google
@@ -18,11 +17,11 @@ const oauthRouter = express.Router();
  *       500:
  *         description: Erreur lors de la génération du lien d'authentification
  */
-oauthRouter.get('/google/redirect', asyncHandler(OAuthController.redirect));
+oauthRouter.get("/google/redirect", OAuthController.googleRedirect);
 
 /**
  * @swagger
- * /auth/google/callback:
+ * /Oauth/google/callback:
  *   get:
  *     tags:
  *       - OAuth - Google
@@ -55,9 +54,6 @@ oauthRouter.get('/google/redirect', asyncHandler(OAuthController.redirect));
  *                 accessToken:
  *                   type: string
  *                   description: JWT Access Token valide 15 minutes
- *                 refreshToken:
- *                   type: string
- *                   description: JWT Refresh Token valide 7 jours
  *                 user:
  *                   $ref: '#/components/schemas/User'
  *       400:
@@ -65,12 +61,11 @@ oauthRouter.get('/google/redirect', asyncHandler(OAuthController.redirect));
  *       500:
  *         description: Erreur lors du traitement du callback
  */
-oauthRouter.get('/google/callback', asyncHandler(OAuthController.callback));
-
+oauthRouter.get("/google/callback", OAuthController.googleCallback);
 
 /**
  * @swagger
- * /auth/github/redirect:
+ * /Oauth/github/redirect:
  *   get:
  *     tags:
  *       - OAuth - GitHub
@@ -82,11 +77,11 @@ oauthRouter.get('/google/callback', asyncHandler(OAuthController.callback));
  *       500:
  *         description: Erreur lors de la génération du lien d'authentification
  */
-oauthRouter.get('/github/redirect', asyncHandler(OAuthController.githubRedirect));
+oauthRouter.get("/github/redirect", OAuthController.githubRedirect);
 
 /**
  * @swagger
- * /auth/github/callback:
+ * /Oauth/github/callback:
  *   get:
  *     tags:
  *       - OAuth - GitHub
@@ -101,7 +96,7 @@ oauthRouter.get('/github/redirect', asyncHandler(OAuthController.githubRedirect)
  *         description: Code d'autorisation reçu de GitHub
  *     responses:
  *       200:
- *         description: Authentification réussie via GitHub, tokens retournés
+ *         description: Authentification réussie, refresh token dans le cookie
  *         content:
  *           application/json:
  *             schema:
@@ -112,14 +107,10 @@ oauthRouter.get('/github/redirect', asyncHandler(OAuthController.githubRedirect)
  *                   example: true
  *                 message:
  *                   type: string
- *                   example: "Authentification réussie via GitHub"
+ *                   example: "Connexion réussie"
  *                 accessToken:
  *                   type: string
  *                   description: JWT Access Token valide 15 minutes
- *                   example: "eyJhbGciOiJIUzI1NiIs..."
- *                 refreshToken:
- *                   type: string
- *                   description: JWT Refresh Token valide 7 jours (dans les cookies)
  *                   example: "eyJhbGciOiJIUzI1NiIs..."
  *                 user:
  *                   $ref: '#/components/schemas/User'
@@ -128,6 +119,6 @@ oauthRouter.get('/github/redirect', asyncHandler(OAuthController.githubRedirect)
  *       500:
  *         description: Erreur lors du traitement du callback GitHub
  */
-oauthRouter.get('/github/callback', asyncHandler(OAuthController.githubCallback));
+oauthRouter.get("/github/callback", OAuthController.githubCallback);
 
 export default oauthRouter;

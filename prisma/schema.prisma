@@ -12,24 +12,23 @@ datasource db {
   provider = "postgresql"
 }
 
-
 //Model User
 model User {
-  id Int @id @default(autoincrement())
-  email String? @unique
-  firstname String? 
-  lastname String?
-  password String?
-  avatarUrl String?
-  twoFactorEnable Boolean @default(false)
+  id              Int      @id @default(autoincrement())
+  email           String?  @unique
+  firstname       String?
+  lastname        String?
+  password        String?
+  avatarUrl       String?
+  twoFactorEnable Boolean  @default(false)
   twoFactorSecret String?
-  isVerified Boolean @default(false)
-  createdAt DateTime @default(now())
-  updateAt DateTime @updatedAt
+  isVerified      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updateAt        DateTime @updatedAt
 
   //relation
-  sessions Session[]
-  oauths OAuth[]
+  sessions  Session[]
+  oauths    OAuth[]
   otpModels OtpModel[]
 
   workSpaces WorkSpace[] @relation("WorkSpaceOwner")
@@ -39,69 +38,73 @@ model User {
   userPreferences UserPreference[]
 }
 
-
 //Model Session
-model Session{
-  id Int  @id @default(autoincrement())
-  userId Int
-  refreshToken String @unique
-  userAgent String?
-  ipAddress String?
-  location String?
-  expirates DateTime 
-  createdAt DateTime @default(now())
+model Session {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  refreshToken String   @unique // Empreinte HMAC, jamais le token en clair
+  userAgent    String?
+  ipAddress    String?
+  location     String?
+  expirates    DateTime
+  createdAt    DateTime @default(now())
 
   //relation
-  user  User @relation( fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
 }
 
 //Model OAutModel
-model OAuth{
-  id Int @id @default(autoincrement())
-  userId Int
-  type String
-  provider String
+model OAuth {
+  id                Int    @id @default(autoincrement())
+  userId            Int
+  type              String
+  provider          String
   providerAccountId String
 
   //relation
-  user  User @relation( fields: [userId], references: [id], onDelete: Cascade)
-   @@unique([provider, providerAccountId])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 //Otp Model
-model OtpModel{
-  id Int @id @default(autoincrement())
-  email String @unique
-  code String @unique
+model OtpModel {
+  id         Int      @id @default(autoincrement())
+  email      String
+  type       String // "EMAIL_VERIFICATION", "PASSWORD_RESET"
+  code       String   @unique // Empreinte HMAC, jamais le code en clair
+  attempts   Int      @default(0)
   expirateAt DateTime
-  createdAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   //relation
   user User @relation(fields: [email], references: [email], onDelete: Cascade)
+
+  @@unique([email, type])
 }
 
 model UserPreference {
-  id             Int     @id @default(autoincrement())
-  userId         Int     @unique
-  theme          String  @default("system") // "light", "dark", "system"
-  language       String  @default("fr")
-  notifications  String  @default("all") // JSON string pour préférences détaillées
-  
-  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            Int    @id @default(autoincrement())
+  userId        Int    @unique
+  theme         String @default("system") // "light", "dark", "system"
+  language      String @default("fr")
+  notifications String @default("all") // JSON string pour préférences détaillées
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-
-
 //Model pour un espace de travail
-model WorkSpace{
-  id Int @id @default(autoincrement())
-  name String 
-  slug String @unique
-  logoUrl String?
-  ownerId Int
+model WorkSpace {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  logoUrl   String?
+  ownerId   Int
   createdAt DateTime @default(now())
-  owner User @relation("WorkSpaceOwner", fields: [ownerId], references: [id])
+  owner     User     @relation("WorkSpaceOwner", fields: [ownerId], references: [id])
 
   workSpaceMembers WorkSpaceMembers[]
 
@@ -110,103 +113,119 @@ model WorkSpace{
   auditLogs AuditLog[]
 
   projects Project[]
+
+  @@index([ownerId])
 }
 
 //Model pour les membres d'un WorkSpace
-model WorkSpaceMembers{
-  id Int @id @default(autoincrement())
-  role String @default("MEMBER") //OWNER, MEMBER, GUEST, ADMIN
-  userId Int
+model WorkSpaceMembers {
+  id          Int    @id @default(autoincrement())
+  role        String @default("MEMBER") //OWNER, MEMBER, GUEST, ADMIN
+  userId      Int
   workSpaceId Int
-  
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade )
-  workspace WorkSpace @relation(fields: [workSpaceId], references: [id], onDelete: Cascade )
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace WorkSpace @relation(fields: [workSpaceId], references: [id], onDelete: Cascade)
 
   @@unique([userId, workSpaceId])
+  @@index([workSpaceId])
 }
 
 model Invitation {
   id          Int       @id @default(autoincrement())
   email       String
-  token       String    @unique
+  token       String    @unique // Empreinte HMAC, jamais le token en clair
   role        String    @default("MEMBER")
   workspaceId Int
   invitedById Int
   expiresAt   DateTime
-  status      String    @default("PENDING") 
+  status      String    @default("PENDING") // "PENDING", "ACCEPTED"
   workspace   WorkSpace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
 model AuditLog {
   id          Int       @id @default(autoincrement())
   workspaceId Int
   userId      Int
-  action      String    // ex: "MEMBER_REMOVED", "SETTINGS_CHANGED"
-  entity      String    
+  action      String // ex: "MEMBER_REMOVED", "SETTINGS_CHANGED"
+  entity      String
   entityId    Int?
-  details     String?   // JSON string des changements
+  details     String? // JSON string des changements
   createdAt   DateTime  @default(now())
   workspace   WorkSpace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
-model Project{
-  id Int @id @default(autoincrement())
-  name String 
+model Project {
+  id          Int       @id @default(autoincrement())
+  name        String
   description String?
-  isTemplate Boolean @default(false)
+  isTemplate  Boolean   @default(false)
   workspaceId Int
-  deletedAt  DateTime?
-  
+  deletedAt   DateTime?
+
   projectShares ProjectShare[]
-  projectTags ProjectTag[]
-  sprints Sprint[]
-  tasks Task[]
-  workspace   WorkSpace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectTags   ProjectTag[]
+  sprints       Sprint[]
+  tasks         Task[]
+  workspace     WorkSpace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }
 
-model ProjectShare{
-  id Int @id @default(autoincrement())
-  projectId Int @unique
-  token String @unique
-  isEnable Boolean @default(true)
+model ProjectShare {
+  id        Int     @id @default(autoincrement())
+  projectId Int     @unique
+  token     String  @unique
+  isEnable  Boolean @default(true)
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
 
 model ProjectTag {
-  id        Int      @id @default(autoincrement())
+  id        Int    @id @default(autoincrement())
   name      String
-  color     String   @default("#0f1b85ff")
+  color     String @default("#0f1b85ff")
   projectId Int
-  
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
 }
 
-model Sprint{
-  id Int @id @default(autoincrement())
-  name String 
+model Sprint {
+  id        Int      @id @default(autoincrement())
+  name      String
   startDate DateTime
   endDate   DateTime
-  status String @default("PLANNED")
+  status    String   @default("PLANNED")
   projectId Int
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   tasks Task[]
+
+  @@index([projectId])
 }
 
-model Task{
-  id Int @id @default(autoincrement())
-  title String
-  description String?
-  projectId Int
-  sprintId Int?
-  priority String @default("MEDIUM")
-  status String @default("TODO")
-  startDate DateTime?
-  endDate DateTime?
+model Task {
+  id            Int       @id @default(autoincrement())
+  title         String
+  description   String?
+  projectId     Int
+  sprintId      Int?
+  priority      String    @default("MEDIUM")
+  status        String    @default("TODO")
+  startDate     DateTime?
+  endDate       DateTime?
   estimatedTime Int?
 
-  project Project @relation(fields: [projectId], references: [id])
-  sprint Sprint? @relation(fields: [sprintId], references: [id])
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprint  Sprint? @relation(fields: [sprintId], references: [id])
+
+  @@index([projectId])
+  @@index([sprintId])
 }

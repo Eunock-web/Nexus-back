@@ -21,20 +21,20 @@ Annotations JSDoc complètes pour **tous les endpoints**:
 - POST /2fa/setup
 - POST /2fa/verify
 - GET /
-- GET /refresh
+- POST /refresh
 - GET /:id
-- GET /revokeSection/:sessionId
-- GET /revokeAllSection/
+- DELETE /revokeSection/:sessionId
+- DELETE /revokeAllSection/
 - GET /profileUser
 - GET /getAllSection/
 - GET /reset-password/:token
 
 ### 3. `src/routes/auth/oauth.routes.js` ✅
 Annotations JSDoc pour les routes OAuth:
-- GET /auth/google/redirect
-- GET /auth/google/callback
+- GET /api/Oauth/google/redirect
+- GET /api/Oauth/google/callback
 
-### 4. `src/index.js` ✅
+### 4. `src/app.js` ✅
 Intégration de Swagger UI Express:
 ```javascript
 import swaggerUi from 'swagger-ui-express';
@@ -170,7 +170,7 @@ Dans `swagger.js`, les schémas définis:
 | Utilisateurs | /, /:id |
 | Sessions | /getAllSection/, /revokeSection/:sessionId, /revokeAllSection/ |
 | Authentification à Deux Facteurs (2FA) | /2fa/setup, /2fa/verify |
-| OAuth - Google | /auth/google/redirect, /auth/google/callback |
+| OAuth - Google | /api/Oauth/google/redirect, /api/Oauth/google/callback |
 
 ---
 
@@ -280,7 +280,7 @@ Copier-coller ce template pour chaque nouvelle route:
  *       401:
  *         description: Non authentifié
  */
-router.post("/new-endpoint", AuthMiddleware.isAuth, asyncHandler(Controller.method));
+router.post("/new-endpoint", isAuth, Controller.method);
 ```
 
 ---

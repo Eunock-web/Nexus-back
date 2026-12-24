@@ -264,7 +264,7 @@ npm run dev
 open http://localhost:3000/api-docs
 
 # Tester avec curl (voir CURL_EXAMPLES.md)
-curl -X POST http://localhost:3000/register ...
+curl -X POST http://localhost:3000/api/register ...
 
 # Générer base de données
 npm run db:push

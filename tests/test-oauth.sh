@@ -43,7 +43,7 @@ echo "1️⃣ Vérifier que le serveur fonctionne"
 test_endpoint "Health Check" "$API_URL" "GET"
 
 echo "2️⃣ Vérifier l'endpoint GitHub Redirect"
-test_endpoint "GitHub Redirect" "$API_URL/auth/github/redirect" "GET"
+test_endpoint "GitHub Redirect" "$API_URL/api/Oauth/github/redirect" "GET"
 
 echo "3️⃣ Vérifier les routes disponibles"
 curl -s "$API_URL/api-docs" > /dev/null
@@ -60,7 +60,7 @@ echo "✅ Tests Terminés!"
 echo "======================================"
 echo ""
 echo "📖 Prochaines étapes:"
-echo "1. Allez sur: $API_URL/auth/github/redirect"
+echo "1. Allez sur: $API_URL/api/Oauth/github/redirect"
 echo "2. Approuvez l'accès GitHub"
 echo "3. Vous serez redirigé avec un token"
 echo "4. Utilisez le token pour /profileUser"

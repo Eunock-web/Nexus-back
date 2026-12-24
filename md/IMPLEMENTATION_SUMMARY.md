@@ -10,8 +10,8 @@
 ### 🎯 Fonctionnalités Principales
 
 #### 1. **Authentification GitHub (Register + Login)**
-- ✅ Redirection vers GitHub OAuth (`/auth/github/redirect`)
-- ✅ Traitement du callback GitHub (`/auth/github/callback`)
+- ✅ Redirection vers GitHub OAuth (`/api/Oauth/github/redirect`)
+- ✅ Traitement du callback GitHub (`/api/Oauth/github/callback`)
 - ✅ Création automatique d'utilisateur si n'existe pas
 - ✅ Liaison des comptes OAuth à la base de données
 - ✅ Génération des JWT tokens (access + refresh)
@@ -60,8 +60,8 @@
 
 ### Authentification GitHub
 ```
-GET /auth/github/redirect           → Démarre OAuth
-GET /auth/github/callback?code=xxx  → Reçoit le callback
+GET /api/Oauth/github/redirect           → Démarre OAuth
+GET /api/Oauth/github/callback?code=xxx  → Reçoit le callback
 ```
 
 ### Utilisateur Authentifié (Toutes Authentifications)
@@ -69,10 +69,10 @@ GET /auth/github/callback?code=xxx  → Reçoit le callback
 GET  /profileUser                   → Récupère le profil
 POST /updateProfile                 → Met à jour le profil
 POST /logout                        → Déconnecte
-GET  /refresh                       → Rafraîchit le token
+POST  /refresh                       → Rafraîchit le token
 GET  /getAllSection                 → Toutes les sessions
-GET  /revokeSection/:id            → Révoque une session
-GET  /revokeAllSection             → Révoque tout
+DELETE  /revokeSection/:id            → Révoque une session
+DELETE  /revokeAllSection             → Révoque tout
 ```
 
 ### Authentification Standard (Existantes)
@@ -84,8 +84,8 @@ POST /update-password               → Mise à jour mot de passe
 POST /verify-email                  → Vérification OTP
 POST /2fa/setup                     → Config 2FA
 POST /2fa/verify                    → Vérification 2FA
-GET  /auth/google/redirect         → Login Google
-GET  /auth/google/callback         → Callback Google
+GET  /api/Oauth/google/redirect         → Login Google
+GET  /api/Oauth/google/callback         → Callback Google
 ```
 
 ---
@@ -129,10 +129,10 @@ npm run dev
 ### 2. Accéder aux Routes
 ```bash
 # Démarrer l'authentification
-curl http://localhost:3000/auth/github/redirect
+curl http://localhost:3000/api/Oauth/github/redirect
 
 # Ou en navigateur
-open http://localhost:3000/auth/github/redirect
+open http://localhost:3000/api/Oauth/github/redirect
 ```
 
 ### 3. Approuver sur GitHub
@@ -142,7 +142,7 @@ open http://localhost:3000/auth/github/redirect
 ### 4. Utiliser les Tokens
 ```bash
 curl -H "Authorization: Bearer <access_token>" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 
 ### 5. Consulter la Swagger

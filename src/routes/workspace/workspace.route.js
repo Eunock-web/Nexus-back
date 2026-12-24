@@ -1,20 +1,17 @@
-import express from 'express';
-import { asyncHandler } from '#lib/async-handler';
-import { WorkSpaceController } from '#controllers/WorkSpace/workspace.controller';
-import { AuthMiddleware } from '#middlewares/auth.middleware';
+import { Router } from "express";
+import { workspaceCreationLimiter } from "#config/rate-limiters";
+import { WorkSpaceController } from "#controllers/WorkSpace/workspace.controller";
+import { isAuth } from "#middlewares/auth.middleware";
 
-const workspaceRouter = express.Router();
+const workspaceRouter = Router();
 
-workspaceRouter.post('/create', AuthMiddleware.isAuth, asyncHandler(WorkSpaceController.createWorkspace));
-
-workspaceRouter.get('/verify/:token', asyncHandler(WorkSpaceController.verifyInviteEmail));
-
-workspaceRouter.get('/', AuthMiddleware.isAuth, asyncHandler(WorkSpaceController.getAll));
-
-workspaceRouter.get('/:id', AuthMiddleware.isAuth, asyncHandler(WorkSpaceController.getWorkspaceById));
-
-workspaceRouter.get('/user/:userId', AuthMiddleware.isAuth, asyncHandler(WorkSpaceController.getWorkspaceByUser));
-
-workspaceRouter.get('/members/:id', AuthMiddleware.isAuth, asyncHandler(WorkSpaceController.getWorkspaceMembers));
+workspaceRouter.post("/create", isAuth, workspaceCreationLimiter, WorkSpaceController.create);
+// Sans authentification : le token reçu par email identifie la personne invitée
+workspaceRouter.get("/verify/:token", WorkSpaceController.acceptInvitation);
+workspaceRouter.get("/", isAuth, WorkSpaceController.getMine);
+// Alias historique de "/" : userId est ignoré, seuls les espaces de l'utilisateur connecté sont renvoyés
+workspaceRouter.get("/user/:userId", isAuth, WorkSpaceController.getMine);
+workspaceRouter.get("/members/:id", isAuth, WorkSpaceController.getMembers);
+workspaceRouter.get("/:id", isAuth, WorkSpaceController.getById);
 
 export default workspaceRouter;

@@ -1,12 +1,10 @@
-import express from 'express';
-import { asyncHandler } from '#lib/async-handler';
-import { AuthMiddleware } from '#middlewares/auth.middleware';
-import { ProjectController } from '#controllers/WorkSpace/project.controller';
+import { Router } from "express";
+import { ProjectController } from "#controllers/WorkSpace/project.controller";
+import { isAuth } from "#middlewares/auth.middleware";
 
-const projectRouter = express.Router();
+const projectRouter = Router();
 
-projectRouter.post('/create/:workspaceId', AuthMiddleware.isAuth, asyncHandler(ProjectController.createProject));
-
-projectRouter.get('/list/:workspaceId', AuthMiddleware.isAuth, asyncHandler(ProjectController.projectLists));
+projectRouter.post("/create/:workspaceId", isAuth, ProjectController.create);
+projectRouter.get("/list/:workspaceId", isAuth, ProjectController.getAll);
 
 export default projectRouter;

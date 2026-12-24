@@ -1,15 +1,14 @@
 import argon2 from "argon2";
 
-/**
- * Cette fonction prend en parametre un mot de passe et procède à son hashage avec Argon2 
- */
+// Empreinte factice : la vérification prend le même temps quand le compte n'existe pas
+const dummyHash = await argon2.hash("nexus-dummy-password");
+
 export async function hashPassword(password) {
   return argon2.hash(password);
 }
 
-/**
- * Cette fonction prend en parametre le mot de passe en bruite et le mot de passe hashé puis verifie s'ils corresponds
- */
-export async function verifyPassword(hash, password){
-  return argon2.verify(hash, password);
+/** `hash` peut être nul (compte inconnu ou créé via OAuth) : le résultat est alors toujours faux. */
+export async function verifyPassword(hash, password) {
+  const matches = await argon2.verify(hash ?? dummyHash, password);
+  return Boolean(hash) && matches;
 }

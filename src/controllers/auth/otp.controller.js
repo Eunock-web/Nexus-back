@@ -1,93 +1,61 @@
+import { logger } from "#lib/logger";
+import { getRequestMeta } from "#lib/request-meta";
 import { validateData } from "#lib/validate";
-import { OtpSchema } from "#schemas/auth/otp.schema";
-import { TwoFASchema } from "#schemas/auth/TwoFa.schema";
+import { resendVerificationSchema, verifyEmailSchema } from "#schemas/auth/otp.schema";
+import { disableTwoFactorSchema, verifyTwoFactorSchema } from "#schemas/auth/TwoFa.schema";
 import { OtpService } from "#services/auth/otp.service";
 import { TwoFactorService } from "#services/auth/TwoFA.service";
+import { sendLoginResponse } from "./login-response.js";
 
+export class OtpController {
+  static async verifyEmail(req, res) {
+    const { email, code } = validateData(verifyEmailSchema, req.body);
+    await OtpService.verifyEmail(email, code);
 
-export class OtpController{
+    res.json({ success: true, message: "Votre compte a été validé avec succès." });
+  }
 
-    static async VerifyEmail(req, res){
-        try{
-            const validatedData = validateData(OtpSchema, req.body);
-            console.log(validatedData)
-            const email = String(validatedData.email)
-            const code = String(validatedData.code) 
+  static async resendVerification(req, res) {
+    const { email } = validateData(resendVerificationSchema, req.body);
 
-            const result = await OtpService.VerifyEmail(email, code);
-            if(result.success == true){
-                return res.json({
-                    success : true,
-                    message: "Votre compte a été validé avec succès."
-                })
-            }
-        }catch (error) {
-            return res.status(error.status || 500).json({
-                success: false,
-                error : error.name,
-                message: error.message || "Erreur de validation"
-            });
-         }
+    // Envoi en arrière-plan : ni la réponse ni sa durée ne révèlent si le compte existe
+    OtpService.resendVerificationCode(email).catch((error) => {
+      logger.error({ err: error }, "Échec de l'envoi du code de validation");
+    });
+
+    res.json({
+      success: true,
+      message: "Si ce compte existe et n'est pas validé, un code a été envoyé.",
+    });
+  }
+
+  static async setupTwoFactor(req, res) {
+    // Le front génère le QR code à partir de l'URL
+    const { secret, otpauthUrl } = await TwoFactorService.setup(req.user.id);
+
+    res.json({ success: true, otpauthUrl, secret });
+  }
+
+  /** Avec un `mfaToken`, termine une connexion. Sinon, active la 2FA de l'utilisateur connecté. */
+  static async verifyTwoFactor(req, res) {
+    const { code, mfaToken } = validateData(verifyTwoFactorSchema, req.body);
+
+    if (mfaToken) {
+      const login = await TwoFactorService.completeLogin(mfaToken, code, getRequestMeta(req));
+      return sendLoginResponse(res, login);
     }
 
-    //Fonction pour la verification du code envoyer par l'utilisateur pour valider sa 2FA
-    static async verify2FA(req, res) {
-        try {
-            const validatedData = validateData(TwoFASchema, req.body)
-            const { code, mfaToken } = validatedData;
-            let userId;
+    await TwoFactorService.enable(req.user.id, code);
+    return res.json({ success: true, message: "La double authentification a été activée." });
+  }
 
-            // Déterminer l'identité de l'utilisateur
-            if (mfaToken) {
-                // Cas du Login : On décode le token temporaire
-                const payload = await verifyToken(mfaToken); 
-                userId = payload.sub;
-            } else {
-                // Cas de l'activation (User déjà connecté)
-                userId = req.user.id;
-            }
+  static async disableTwoFactor(req, res) {
+    const { code } = validateData(disableTwoFactorSchema, req.body);
+    await TwoFactorService.disable(req.user.id, code);
 
-            const user = await prisma.user.findUnique({ where: { id: userId } });
-
-            // Vérification du code avec le service
-            const isValid = TwoFactorService.verifyOtp(code, user.twoFactorSecret);
-
-            if (!isValid) {
-                return res.status(400).json({ 
-                    success: false, 
-                    message: "Code de vérification invalide ou expiré." 
-                });
-            }
-
-            // Si c'est une première activation, on valide le statut
-            if (!user.twoFactorEnable) {
-                await prisma.user.update({
-                    where: { id: userId },
-                    data: { twoFactorEnable: true }
-                });
-            }
-
-            // Génération des tokens finaux (Refresh + Access)
-            // Utilise ta logique habituelle de création de session ici
-            const accessToken = await signToken({ sub: userId, isFullAuth: true }, '15m');
-            const refreshToken = await signToken({ sub: userId }, '7d');
-
-                res.cookie('refreshToken', refreshToken, {
-                    httpOnly: true,
-                    secure: process.env.NODE_ENV === 'production', 
-                    sameSite: 'Strict',
-                    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 jours
-                });
-
-            return res.json({
-                success: true,
-                message: "Authentification réussie",
-                accessToken : accessToken,
-            });
-
-        } catch (error) {
-            return res.status(401).json({ success: false, message: "Session expirée" });
-        }
-    }
-
+    res.json({
+      success: true,
+      response: "La double authentification a été désactivée avec succès.",
+    });
+  }
 }

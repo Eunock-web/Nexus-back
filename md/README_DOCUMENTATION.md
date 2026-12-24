@@ -36,7 +36,7 @@ Ajout d'annotations JSDoc pour **TOUS** les endpoints:
 - `POST /register` - Inscription
 - `POST /login` - Connexion
 - `POST /logout` - Déconnexion
-- `GET /refresh` - Rafraîchir token
+- `POST /refresh` - Rafraîchir token
 
 **Vérification:**
 - `POST /verify-email` - Vérifier email avec OTP
@@ -58,12 +58,12 @@ Ajout d'annotations JSDoc pour **TOUS** les endpoints:
 
 **Sessions:**
 - `GET /getAllSection/` - Toutes mes sessions
-- `GET /revokeSection/:sessionId` - Révoquer session
-- `GET /revokeAllSection/` - Révoquer toutes sessions
+- `DELETE /revokeSection/:sessionId` - Révoquer session
+- `DELETE /revokeAllSection/` - Révoquer toutes sessions
 
 **OAuth:**
-- `GET /auth/google/redirect` - Redirection Google
-- `GET /auth/google/callback` - Callback Google
+- `GET /api/Oauth/google/redirect` - Redirection Google
+- `GET /api/Oauth/google/callback` - Callback Google
 
 ### ✅ 4. Configuration Swagger Améliorée
 Mise à jour de `src/lib/swagger.js` avec:
@@ -164,7 +164,7 @@ BEST_PRACTICES.md         # Standards de code
 ### 3. **Tester avec cURL**
 ```bash
 # Exemples complets disponibles dans CURL_EXAMPLES.md
-curl -X POST http://localhost:3000/register \
+curl -X POST http://localhost:3000/api/register \
   -H "Content-Type: application/json" \
   -d '{"email":"test@example.com","password":"TestPass123"}'
 ```

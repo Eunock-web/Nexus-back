@@ -161,23 +161,6 @@ export const otpTemplate = (code, time) => {
             font-size: 13px;
         }
         
-        .button {
-            display: inline-block;
-            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
-            color: white;
-            text-decoration: none;
-            padding: 12px 30px;
-            border-radius: 30px;
-            font-weight: 600;
-            margin-top: 15px;
-            transition: all 0.3s ease;
-        }
-        
-        .button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(106, 17, 203, 0.3);
-        }
-        
         /* Responsive */
         @media screen and (max-width: 600px) {
             .email-container {
@@ -227,7 +210,7 @@ export const otpTemplate = (code, time) => {
     <div class="email-container">
         <div class="header">
             <div class="logo">
-                <span class="logo-icon">✓</span>SecureVerify
+                <span class="logo-icon">✓</span>Nexus
             </div>
             <h1>Vérification de votre compte</h1>
             <p>Utilisez le code ci-dessous pour confirmer votre adresse email</p>
@@ -245,15 +228,10 @@ export const otpTemplate = (code, time) => {
                 <div class="otp-expiry">⚠️ Ce code expirera dans ${time} minutes</div>
             </div>
             
-            <p style="text-align: center; margin-top: 25px;">
-                <a href="#" class="button">Vérifier mon compte</a>
-            </p>
-            
             <div class="instructions">
                 <h3>Instructions :</h3>
                 <ul>
                     <li>Copiez ce code et collez-le dans le champ prévu sur notre site</li>
-                    <li>Vous pouvez également cliquer sur le bouton "Vérifier mon compte" ci-dessus</li>
                     <li>Ne partagez jamais ce code avec qui que ce soit</li>
                     <li>Si vous n'avez pas demandé ce code, veuillez ignorer cet email</li>
                 </ul>
@@ -266,8 +244,7 @@ export const otpTemplate = (code, time) => {
             </div>
             <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
             <div class="contact">
-                © 2023 SecureVerify. Tous droits réservés.<br>
-                Support: support@secureverify.com | Site: www.secureverify.com
+                &copy; 2026 Nexus-App. Tous droits réservés.
             </div>
         </div>
     </div>
@@ -275,7 +252,3 @@ export const otpTemplate = (code, time) => {
 </html>
   `;
 };
-
-// Exemple d'utilisation :
-// const htmlContent = otpTemplate("429781");
-// console.log(htmlContent);

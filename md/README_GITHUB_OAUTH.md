@@ -54,11 +54,11 @@ http://localhost:3000/api-docs
 ## 🔌 Points d'Accès API
 
 ```
-GET  /auth/github/redirect         → Démarre l'authentification
-GET  /auth/github/callback         → Callback (auto-géré par GitHub)
+GET  /api/Oauth/github/redirect         → Démarre l'authentification
+GET  /api/Oauth/github/callback         → Callback (auto-géré par GitHub)
 GET  /profileUser                  → Récupère le profil (authentifié)
 POST /logout                       → Déconnecte
-GET  /refresh                      → Rafraîchit le token
+POST  /refresh                      → Rafraîchit le token
 POST /updateProfile                → Met à jour le profil
 ```
 
@@ -68,9 +68,9 @@ POST /updateProfile                → Met à jour le profil
 
 ```env
 # Déjà configuré dans .env
-GITHUB_ID_CLIENT=Ov23lizLxQ2GDSK3HEN1
-GITHUB_CLIENT_SECRET=545d27bbb6e827385675b75478da38d5d2a2219c
-GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
+GITHUB_ID_CLIENT=votre_client_id
+GITHUB_CLIENT_SECRET=votre_client_secret
+GITHUB_REDIRECT_URI=http://localhost:5173/api/Oauth/github/callback
 ```
 
 ---
@@ -100,7 +100,7 @@ GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
 ```
 1. Ouvrir: http://localhost:3000/api-docs
 2. Chercher: "OAuth - GitHub"
-3. Cliquer: "/auth/github/redirect"
+3. Cliquer: "/api/Oauth/github/redirect"
 4. Cliquer: "Try it out" puis "Execute"
 5. Vous serez redirigé vers GitHub
 ```
@@ -108,10 +108,10 @@ GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
 ### Via cURL
 ```bash
 # Voir si la route existe
-curl -I http://localhost:3000/auth/github/redirect
+curl -I http://localhost:3000/api/Oauth/github/redirect
 
 # Ou en HTML
-curl http://localhost:3000/auth/github/redirect
+curl http://localhost:3000/api/Oauth/github/redirect
 ```
 
 ---
@@ -155,7 +155,7 @@ User Browser              Backend                GitHub
 ### 1. Register avec GitHub
 ```javascript
 // Frontend
-window.location.href = 'http://localhost:3000/auth/github/redirect';
+window.location.href = 'http://localhost:3000/api/Oauth/github/redirect';
 
 // Backend traite automatiquement:
 // 1. Vérifie le code GitHub
@@ -175,7 +175,7 @@ window.location.href = 'http://localhost:3000/auth/github/redirect';
 ### 3. Récupérer le Profil
 ```bash
 curl -H "Authorization: Bearer <token>" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 
 ### 4. Utiliser dans React
@@ -189,17 +189,9 @@ curl -H "Authorization: Bearer <token>" \
 
 ### Changer l'URI de Redirection
 
-Si vous voulez utiliser `/api/auth` au lieu de `/auth`:
-
-1. **Option A:** Modifier `.env`
-   ```env
-   GITHUB_REDIRECT_URI=http://localhost:3000/auth/github/callback
-   ```
-
-2. **Option B:** Modifier `src/index.js`
-   ```javascript
-   app.use("/api/auth", oauthRouter);
-   ```
+```env
+GITHUB_REDIRECT_URI=http://localhost:5173/api/Oauth/github/callback
+```
 
 Voir [GITHUB_URI_CONFIGURATION.md](GITHUB_URI_CONFIGURATION.md) pour plus de détails.
 

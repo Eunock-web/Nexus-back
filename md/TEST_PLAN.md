@@ -32,7 +32,7 @@ npm run dev
 **Option A: Via Curl**
 ```bash
 # Vérifier le redirect
-curl -I http://localhost:3000/auth/github/redirect
+curl -I http://localhost:3000/api/Oauth/github/redirect
 # Attendu: 302 ou 200
 
 # Vérifier la Swagger
@@ -54,7 +54,7 @@ Cherchez les routes dans la section **"OAuth - GitHub"**
 #### A. Démarrer l'Authentification
 ```bash
 # Dans un navigateur, ouvrez:
-http://localhost:3000/auth/github/redirect
+http://localhost:3000/api/Oauth/github/redirect
 ```
 
 **Attendu:**
@@ -75,7 +75,6 @@ http://localhost:3000/auth/github/redirect
   "success": true,
   "message": "Authentification réussie via GitHub",
   "accessToken": "eyJ...",
-  "refreshToken": "eyJ...",
   "user": {
     "id": 1,
     "email": "your@github.com",
@@ -94,7 +93,7 @@ http://localhost:3000/auth/github/redirect
 TOKEN="<votre_access_token>"
 
 curl -H "Authorization: Bearer $TOKEN" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 
 **Attendu:**
@@ -123,7 +122,7 @@ curl http://localhost:3000
 
 ### Test 2: Route Redirect Existe
 ```bash
-curl -I http://localhost:3000/auth/github/redirect
+curl -I http://localhost:3000/api/Oauth/github/redirect
 ```
 ✅ Devrait retourner: Code HTTP 302 ou 200
 
@@ -135,8 +134,8 @@ curl -I http://localhost:3000/auth/github/redirect
 # Ou via la route qui génère l'URL
 ```
 ✅ Devrait retourner une URL GitHub valide contenant:
-- `client_id=Ov23lizLxQ2GDSK3HEN1`
-- `redirect_uri=http://localhost:3000/auth/github/callback`
+- `client_id=votre_client_id`
+- `redirect_uri=http://localhost:5173/api/Oauth/github/callback`
 - `scope=user:email`
 
 ---
@@ -147,7 +146,7 @@ open http://localhost:3000/api-docs
 ```
 ✅ Devrait voir:
 - Section "OAuth - GitHub"
-- Routes `/auth/github/redirect` et `/auth/github/callback`
+- Routes `/api/Oauth/github/redirect` et `/api/Oauth/github/callback`
 - Paramètres documentés
 
 ---
@@ -156,7 +155,7 @@ open http://localhost:3000/api-docs
 ```bash
 # Après avoir obtenu un token
 curl -H "Authorization: Bearer <token>" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 ✅ Devrait retourner vos infos GitHub
 
@@ -166,7 +165,7 @@ curl -H "Authorization: Bearer <token>" \
 ```bash
 TOKEN="<votre_token>"
 
-curl -X POST http://localhost:3000/updateProfile \
+curl -X POST http://localhost:3000/api/updateProfile \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -182,7 +181,7 @@ curl -X POST http://localhost:3000/updateProfile \
 ```bash
 TOKEN="<votre_token>"
 
-curl -X POST http://localhost:3000/logout \
+curl -X POST http://localhost:3000/api/logout \
   -H "Authorization: Bearer $TOKEN"
 ```
 ✅ Devrait retourner: `{ success: true, response: "Deconnexion réussie" }`
@@ -194,7 +193,7 @@ curl -X POST http://localhost:3000/logout \
 # Attendre 15+ minutes OU modifier le token
 
 curl -H "Authorization: Bearer <token_expiré>" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 ✅ Devrait retourner: Erreur 401 non authentifié
 
@@ -202,7 +201,7 @@ curl -H "Authorization: Bearer <token_expiré>" \
 
 ### Test 9: Refresh Token
 ```bash
-curl -X GET http://localhost:3000/refresh \
+curl -X POST http://localhost:3000/api/refresh \
   -H "Authorization: Bearer <access_token>" \
   -b "refreshToken=<refresh_token>"
 ```
@@ -214,7 +213,7 @@ curl -X GET http://localhost:3000/refresh \
 
 ### Erreur 1: Code Manquant
 ```bash
-curl http://localhost:3000/auth/github/callback
+curl http://localhost:3000/api/Oauth/github/callback
 ```
 ✅ Devrait retourner: 400 Bad Request
 
@@ -223,7 +222,7 @@ curl http://localhost:3000/auth/github/callback
 ### Erreur 2: Token Invalide
 ```bash
 curl -H "Authorization: Bearer invalid" \
-  http://localhost:3000/profileUser
+  http://localhost:3000/api/profileUser
 ```
 ✅ Devrait retourner: 401 Unauthorized
 
@@ -314,7 +313,7 @@ Voir **GITHUB_OAUTH_SETUP.md** pour dépannage complet.
 
 1. **Pour le Frontend:**
    - Créer un bouton "Login with GitHub"
-   - Pointer vers `http://localhost:3000/auth/github/redirect`
+   - Pointer vers `http://localhost:3000/api/Oauth/github/redirect`
    - Stocker les tokens reçus
    - Utiliser `accessToken` pour les API calls
 

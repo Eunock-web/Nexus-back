@@ -1,66 +1,80 @@
-import { NotFoundException } from '#lib/exceptions';
-import prisma from '#lib/prisma';
-import { TOTP } from 'otplib';
+import { generateSecret, generateURI, verify } from "otplib";
+import { BadRequestException, UnauthorizedException } from "#lib/exceptions";
+import { TokenType, verifyToken } from "#lib/jwt";
+import prisma from "#lib/prisma";
+import { SessionService } from "#services/auth/session.service";
+import { UserService } from "#services/auth/user.service";
+
+const ISSUER = "Nexus";
+// Accepte le code précédent et le suivant, pour tolérer un léger décalage d'horloge
+const CLOCK_TOLERANCE_SECONDS = 30;
+
+async function assertValidCode(user, code) {
+  // `verify` renvoie un objet { valid }, et non un booléen
+  const { valid } = await verify({
+    secret: user.twoFactorSecret,
+    token: code,
+    epochTolerance: CLOCK_TOLERANCE_SECONDS,
+  });
+
+  if (!valid) {
+    throw new BadRequestException("Code de vérification invalide ou expiré.");
+  }
+}
 
 export class TwoFactorService {
-    /**
-     * Génère un secret et l'URL pour Google Authenticator
-     */
-    static generateSecretKey(email) {
-        // .generateSecret() est la méthode correcte
-        const secret = TOTP.generateSecret(); 
+  /** Génère un secret et l'URL pour Google Authenticator. La 2FA reste inactive jusqu'à `enable`. */
+  static async setup(userId) {
+    const user = await UserService.findById(userId);
 
-        const otpauthUrl = TOTP.keyuri(
-            email,
-            "Nexus",
-            secret
-        );
-
-        return {
-            secret,
-            otpauthUrl
-        };
+    if (user.twoFactorEnable) {
+      throw new BadRequestException("La 2FA est déjà activée.");
     }
 
-    /**
-     * Vérifie la validité de l'otp saisi par l'utilisateur
-     */
-    static verifyOtp(token, secret) {
-        try {
-            return TOTP.verify({
-                token,
-                secret
-            });
-        } catch (err) {
-            return false;
-        }
+    const secret = generateSecret();
+    await prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret } });
+
+    return { secret, otpauthUrl: generateURI({ issuer: ISSUER, label: user.email, secret }) };
+  }
+
+  static async enable(userId, code) {
+    const user = await UserService.findById(userId);
+
+    if (user.twoFactorEnable) {
+      throw new BadRequestException("La 2FA est déjà activée.");
+    }
+    if (!user.twoFactorSecret) {
+      throw new BadRequestException("Configurez d'abord la 2FA.");
     }
 
-    /**
-     * Fonction pour desactiver la twoFa
-     */
-    static async desable(userId) {
-        // Vérifier si l'utilisateur existe
-        const user = await prisma.user.findUnique({ where: { id: userId } });
+    await assertValidCode(user, code);
+    await prisma.user.update({ where: { id: userId }, data: { twoFactorEnable: true } });
+  }
 
-        if (!user) {
-            throw new NotFoundException("Utilisateur inexistant");
-        }
+  static async disable(userId, code) {
+    const user = await UserService.findById(userId);
 
-        // Vérifier si la 2FA n'est pas déjà désactivée (évite des requêtes inutiles)
-        if (!user.twoFactorEnable) {
-            throw new BadRequestException("La 2FA est déjà désactivée.");
-        }
-
-        // Mise à jour atomique
-        await prisma.user.update({
-            where: { id: userId },
-            data: {
-                twoFactorEnable: false,
-                twoFactorSecret: null // Utilise null au lieu d'une chaîne vide si ton schéma le permet
-            }
-        });
-
-        return { success: true };
+    if (!user.twoFactorEnable) {
+      throw new BadRequestException("La 2FA est déjà désactivée.");
     }
+
+    await assertValidCode(user, code);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnable: false, twoFactorSecret: null },
+    });
+  }
+
+  /** Seconde étape de la connexion : échange le token MFA et le code contre une session. */
+  static async completeLogin(mfaToken, code, meta) {
+    const { userId } = await verifyToken(mfaToken, TokenType.MFA);
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+
+    if (!user?.twoFactorEnable) {
+      throw new UnauthorizedException("Session expirée");
+    }
+
+    await assertValidCode(user, code);
+    return SessionService.create(user, meta);
+  }
 }

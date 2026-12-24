@@ -4,6 +4,7 @@ import { frontendUrl } from "#lib/frontend-url";
 import { sendMail } from "#lib/mailer";
 import { hashPassword } from "#lib/password";
 import prisma from "#lib/prisma";
+import { revokeUnverifiedAccess } from "#services/auth/account-recovery";
 import { otpTemplate } from "#templates/otp-email";
 import { resetPasswordTemplate } from "#templates/resetTemplate";
 
@@ -122,11 +123,13 @@ export class OtpService {
         throw new NotFoundException("Lien invalide ou déjà utilisé.");
       }
 
+      const user = await tx.user.findUniqueOrThrow({ where: { email } });
+      if (!user.isVerified) {
+        await revokeUnverifiedAccess(tx, user.id);
+      }
+
       // Le lien reçu par email prouve aussi que l'adresse appartient à l'utilisateur
-      const user = await tx.user.update({
-        where: { email },
-        data: { password, isVerified: true },
-      });
+      await tx.user.update({ where: { id: user.id }, data: { password, isVerified: true } });
       await tx.session.deleteMany({ where: { userId: user.id } });
     });
   }

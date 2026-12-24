@@ -8,6 +8,7 @@ import {
 } from "#lib/exceptions";
 import { hashPassword, verifyPassword } from "#lib/password";
 import prisma from "#lib/prisma";
+import { revokeUnverifiedAccess } from "#services/auth/account-recovery";
 import { SessionService } from "#services/auth/session.service";
 
 /** Utilisateurs visibles par `userId` : lui-même et les membres de ses espaces de travail. */
@@ -169,23 +170,11 @@ export class UserService {
         });
       }
 
-      if (user.isVerified) {
-        return tx.user.update({ where: { id: user.id }, data: { oauths } });
+      if (!user.isVerified) {
+        await revokeUnverifiedAccess(tx, user.id);
       }
 
-      // Le compte existant n'a jamais prouvé posséder cet email : quelqu'un d'autre a pu
-      // l'ouvrir à l'avance. On retire ses accès avant de le remettre au vrai propriétaire.
-      await tx.session.deleteMany({ where: { userId: user.id } });
-      return tx.user.update({
-        where: { id: user.id },
-        data: {
-          isVerified: true,
-          password: null,
-          twoFactorEnable: false,
-          twoFactorSecret: null,
-          oauths,
-        },
-      });
+      return tx.user.update({ where: { id: user.id }, data: { isVerified: true, oauths } });
     });
   }
 }

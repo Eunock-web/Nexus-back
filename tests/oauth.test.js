@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeEach, expect, jest, test } from "@jest/globals";
 import {
   createClient,
+  extractToken,
   PASSWORD,
   prisma,
   registerAndLogin,
   resetDatabase,
+  waitForMail,
 } from "./helpers/setup.js";
 
 const EMAIL = "octocat@example.com";
@@ -80,6 +82,57 @@ test("lie un compte vérifié en gardant son mot de passe, et respecte la 2FA", 
   const { body } = await loginWithGithub();
   expect(body.requires2FA).toBe(true);
   expect(body).not.toHaveProperty("accessToken");
+});
+
+// Un attaquant crée un compte avec son GitHub, puis lui donne l'email de la victime
+async function hijackEmailWithGithub() {
+  emails = [{ email: "attacker@example.com", primary: true, verified: true }];
+  const { body } = await loginWithGithub();
+  await prisma.user.update({
+    where: { id: body.user.id },
+    data: { email: EMAIL, isVerified: false, twoFactorEnable: true, twoFactorSecret: "x" },
+  });
+  return body.user.id;
+}
+
+test("la réinitialisation du mot de passe retire les accès OAuth et 2FA d'un compte non vérifié", async () => {
+  const hijackedId = await hijackEmailWithGithub();
+  const victim = createClient();
+  await victim.post("/api/forgot-password").send({ email: EMAIL }).expect(200);
+  const token = extractToken(await waitForMail(EMAIL), "reset-password");
+  await victim.post("/api/update-password").send({ token, password: PASSWORD }).expect(200);
+
+  const login = await victim.post("/api/login").send({ email: EMAIL, password: PASSWORD });
+  expect(login.body.accessToken).toBeDefined();
+  expect(await prisma.oAuth.count({ where: { userId: hijackedId } })).toBe(0);
+});
+
+test("la réinitialisation garde l'OAuth et la 2FA d'un compte vérifié", async () => {
+  const { body } = await loginWithGithub();
+  await prisma.user.update({
+    where: { id: body.user.id },
+    data: { twoFactorEnable: true, twoFactorSecret: "x" },
+  });
+  const client = createClient();
+  await client.post("/api/forgot-password").send({ email: EMAIL }).expect(200);
+  const token = extractToken(await waitForMail(EMAIL), "reset-password");
+  await client.post("/api/update-password").send({ token, password: PASSWORD }).expect(200);
+
+  const login = await client.post("/api/login").send({ email: EMAIL, password: PASSWORD });
+  expect(login.body.requires2FA).toBe(true);
+  expect(await prisma.oAuth.count()).toBe(1);
+});
+
+test("une connexion par un autre provider retire l'accès OAuth de l'attaquant", async () => {
+  const hijackedId = await hijackEmailWithGithub();
+  const { UserService } = await import("#services/auth/user.service");
+  await UserService.loginWithOAuth(
+    { email: EMAIL, name: "Victime", provider: "google", providerAccountId: "victim" },
+    {},
+  );
+
+  const accounts = await prisma.oAuth.findMany({ where: { userId: hijackedId } });
+  expect(accounts.map((account) => account.provider)).toEqual(["google"]);
 });
 
 test("répond 503 si le provider n'est pas configuré", async () => {
